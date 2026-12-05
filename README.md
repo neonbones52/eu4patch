@@ -76,6 +76,31 @@ calculation and would desync you from players without it (it is off by default):
 `measure=1` writes a line per game month to `EU4Perf.log` (days per second, milliseconds per game day by phase) and a
 row per month to `EU4Perf.csv`. Useful when you report your numbers: play a few years as observer at speed 5 without pausing.
 
+## Measuring on your machine
+
+`measure=1` measures the game with whatever `EU4Perf.ini` switches on, so a comparison takes two runs of the same
+scenario: new game 1444, observer mode, speed 5, 3–4 game years without pausing.
+
+1. Vanilla: set in `EU4Perf.ini`
+
+   ```
+   tradition_refresh=0
+   speed5_frame_interval=0
+   days_per_frame=1
+   diplomacy_change_monthly=0
+   estates_monthly_validity=0
+   monthly_skip_dead_tags=0
+   prefetch=0
+   heap=game
+   measure=1
+   ```
+
+   Play, quit, and copy `EU4Perf.log` somewhere: the next start of the game overwrites it.
+2. Patched: put back the release `EU4Perf.ini` (or your own settings), keep `measure=1`, same scenario.
+
+The log has a line per game month and a summary per year (`== 1445: 365 days in 33.5 s = 10.90 d/s, …`). Observer games
+drift apart, so compare whole years, not single months: differences of about ±5% are noise.
+
 ## Known limitations
 
 - Tested in observer mode (1444–1453) and in one normal campaign with every patch on (Muscovy, 1444–1450: wars,
