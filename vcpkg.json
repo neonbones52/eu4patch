@@ -1,0 +1,8 @@
+{
+  "name": "eu4perf",
+  "version-string": "1.0.2",
+  "dependencies": [
+    "minhook",
+    "mimalloc"
+  ]
+}
