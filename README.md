@@ -3,13 +3,12 @@
 A `version.dll` for **Europa Universalis IV 1.37.5** (tested on GOG and Steam dist of EU4, Epic Games dists are **NOT** tested) that makes the game tick faster. Drop it next to
 `eu4.exe`; delete it to go back to the vanilla game. No game files are changed.
 
-Game days per second in observer mode, new game 1444, speed 5, averaged over 1445–1448, every patch of 1.0.3 on
-(`tradition_refresh=1`, `days_per_frame=3`, `heap=mimalloc_large`):
+Game days per second in observer mode, new game 1444, speed 5, averaged over 1445–1448
 
-| CPU | vanilla | EU4Perf |
-|---|---|---|
-| Intel i5-9400F | 7.9 | **17.3** (2.18× +9.4) |
-| AMD Ryzen 7 9800X3D | 21.6 | **38.7** (1.80× +17.1) |
+| CPU | vanilla | EU4Perf 1.0.4, `days_per_frame=1` (default, recommended) | EU4Perf 1.0.4, `days_per_frame=3` (max simulation speed at expense of framerate) |
+|---|---|---|---|
+| Intel i5-9400F | 7.9 | **16.0** (2.02×, +8.1) | 17,3 (2.18×, +9.4) |
+| AMD Ryzen 7 9800X3D | 21.6 | not measured yet | 38.7 (1.80×, +17.1 as of v1.0.3) |
 
 Measured at speed 5 because only speed 5 has no cap. Speeds 1–4 wait for the game's own timer (2, 1, 0.5 and 0.2
 seconds per day), so there the patches show as speeds that hold their pace when the machine would otherwise fall
