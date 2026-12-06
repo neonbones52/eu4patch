@@ -10,6 +10,8 @@
 #include "Log.h"
 #include "Tick.h"
 #include "measure/Measure.h"
+#include "measure/SaveTiming.h"
+#include "measure/TickCounters.h"
 #include "patches/Patches.h"
 
 namespace {
@@ -26,8 +28,9 @@ bool isEu4() {
 
 constexpr int kResolveAttempts = 5;
 
-// Everything hooked here runs only once a game is ticking, long after startup: a thread is early enough and keeps the
-// hooking out of the loader lock. The heap is the exception, installed from DllMain (patches/Heap.cpp).
+// Everything hooked here runs only once a game is ticking, long after startup, except the start-up patch, whose first
+// target (LoadDatabases) runs seconds after the hooks are in (~0.5 s; GOG +15 s waiting for Galaxy): a thread is early
+// enough and keeps the hooking out of the loader lock. The heap is the exception, installed from DllMain (patches/Heap.cpp).
 DWORD WINAPI initThread(LPVOID) {
     using namespace perf;
     const Config cfg = loadConfig();
@@ -49,7 +52,17 @@ DWORD WINAPI initThread(LPVOID) {
         return 0;
     }
     if (!hookInit()) return 0;
-    bool ok = tick::install();
+    bool ok = true;
+    logf("patch startup: %s%s", cfg.startup ? "on" : "off", cfg.startup && cfg.startupVerify ? " (verify)" : "");
+    if (cfg.startup) {   // first: the game is still starting
+        ok &= patches::installStartup();
+        ok &= patches::installStartupMeta(cfg.startupVerify);
+        ok &= patches::installStartupVfs(cfg.startupVerify);
+        ok &= patches::installStartupZip(cfg.startupVerify);
+        ok &= patches::installStartupTriggers(cfg.startupVerify);
+        ok &= patches::installStartupMusic(cfg.startupVerify);
+    }
+    ok &= tick::install();
     logf("patch prefetch: %s", cfg.prefetch ? "on" : "off");
     if (cfg.prefetch) ok &= patches::installPrefetch();   // first: its signal goes out before the others run
     logf("patch tradition_refresh: %s", cfg.traditionRefresh ? "on" : "off");
@@ -62,8 +75,21 @@ DWORD WINAPI initThread(LPVOID) {
     if (cfg.estatesMonthlyValidity) ok &= patches::installEstatesMonthlyValidity();
     logf("patch monthly_skip_dead_tags: %s", cfg.monthlySkipDeadTags ? "on" : "off");
     if (cfg.monthlySkipDeadTags) ok &= patches::installMonthlySkipDeadTags();
+    logf("patch saves: %s%s", cfg.saves ? "on" : "off", cfg.saves && cfg.savesVerify ? " (verify)" : "");
+    if (cfg.saves) {
+        ok &= patches::installSaveZip(cfg.savesVerify);
+        ok &= patches::installSaveWriter(cfg.savesVerify);
+    }
+    logf("patch modifiers_fast: %s%s", cfg.modifiersFast ? "on" : "off", cfg.modifiersFast && cfg.tickVerify ? " (verify)" : "");
+    if (cfg.modifiersFast) ok &= patches::installModifiersFast(cfg.tickVerify, cfg.measure || cfg.tickCounters);
     logf("measure: %s", cfg.measure ? "on (EU4Perf.csv, a line per game month)" : "off");
     if (cfg.measure) ok &= measure::install();
+    logf("save_timing: %s", cfg.saveTiming ? "on (a line per save and save load)" : "off");
+    if (cfg.saveTiming) ok &= measure::installSaveTiming(cfg.saves);
+    if (cfg.tickCounters) {
+        logf("tick_counters: on (a block of lines per game month; diagnostics, slower)");
+        ok &= measure::installTickCounters(cfg.modifiersFast);
+    }
     logf("EU4Perf: eu4.exe base %p, %s", reinterpret_cast<void*>(game::base()), ok ? "installed" : "SOME HOOKS FAILED");
     return 0;
 }

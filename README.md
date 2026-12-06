@@ -3,7 +3,7 @@
 A `version.dll` for **Europa Universalis IV 1.37.5** (tested on GOG and Steam dist of EU4, Epic Games dists are **NOT** tested) that makes the game tick faster. Drop it next to
 `eu4.exe`; delete it to go back to the vanilla game. No game files are changed.
 
-Game days per second in observer mode, new game 1444, speed 5, averaged over 1445–1448, every patch on
+Game days per second in observer mode, new game 1444, speed 5, averaged over 1445–1448, every patch of 1.0.3 on
 (`tradition_refresh=1`, `days_per_frame=3`, `heap=mimalloc_large`):
 
 | CPU | vanilla | EU4Perf |
@@ -17,8 +17,13 @@ behind (late game, big wars, slower CPUs), and at every speed as a shorter freez
 monthly tick took 688 → 404 ms on the i5 and 295 → 184 ms on the 9800X3D. Only `speed5_frame_interval` and
 `days_per_frame` are specific to speed 5.
 
-Observer games drift apart, so runs differ by about ±5%. With the
-defaults (`tradition_refresh=0`) expect a little less; with `days_per_frame=1` too, the i5 made 13.5 (1.71×).
+Observer games drift apart, so runs differ by about ±5%. With `tradition_refresh=0` and `days_per_frame=1` the i5
+made 13.5 (1.71×) on 1.0.3.
+
+**New in 1.0.4:** `modifiers_fast` (the country modifiers are summed faster, same result), start-up to the main menu
+in half the time (`startup`), shorter autosave stutter (`saves`), and `days_per_frame=1` (one day per frame, as in
+vanilla) is now the default: with the new patches the game feels clearly faster even so. `modifiers_fast` has not
+been timed with a stopwatch yet; the table above is 1.0.3's.
 
 ## What it does
 
@@ -29,12 +34,15 @@ Each patch has its own switch in `EU4Perf.ini`. What the game does, what the pat
 |---|---|---|---|
 | `tradition_refresh` (**off by default**) | A change of army/navy tradition no longer rebuilds the whole country (knowledge, opinions, casus belli…), only the modifiers that read the tradition | +19% | the monthly tradition decay was also an incidental monthly refresh of every country; without it some cached values update when something changes instead of monthly: loan size, average unrest and autonomy (scripted triggers, reform progress), ships on trade/privateer missions, and AI countries' cached opinions of others ([details](docs/PATCHES.md#tradition_refresh-19-off-by-default)) |
 | `speed5_frame_interval` | During the long monthly tick at speed 5 an intermediate frame is drawn every 0.25 s instead of every 0.05 s | +10% | the map refreshes less often during the month-change stutter |
-| `days_per_frame` | At speed 5 up to 3 game days are computed (**NOT SKIPPED**) per drawn frame instead of exactly one | +15% | at speed 5 the map moves in steps (set `2` or `1` if you dislike it) |
+| `days_per_frame` (**1 = off by default**) | At speed 5 up to N game days are computed (**NOT SKIPPED**) per drawn frame instead of exactly one | +15% with `3` | at speed 5 the map moves in steps of N days |
 | `diplomacy_change_monthly` | A daily walk over every country's relations that only clears a "changed" flag runs once a month | +3…8% | nothing (a save records the flag per month instead of per day) |
 | `estates_monthly_validity` | Whether an estate may appear or must go is checked on the country's own day of the month, not daily | +5…7% together with the next | an estate can appear or vanish up to a month later; reform and tag changes still update at once |
 | `monthly_skip_dead_tags` | The monthly update skips tags without provinces (~700 of ~1360) | | a dead tag's state is frozen; a released country is updated at once |
 | `heap` | The game's memory comes from mimalloc instead of the Windows heap; `mimalloc_large` puts it on 2 MB pages | +7%, then +12% more | `mimalloc_large` needs a Windows right (below) and keeps ~3–4 GB of the game's memory locked in RAM |
 | `prefetch` | A helper thread pulls the next countries of the daily loop into the CPU cache ahead of the main thread | ~1% | one core a bit busier |
+| `startup` | Start-up to the main menu: the same loading with less work - file lookups from folder listings, one-pass script expansion, libdeflate for zip files, trigger ranks without rebuilding trees, music length on worker threads, the file checksum after the databases | GOG: 26 → 13 s to the menu (with `heap`), Steam: 33 → 18 s | modders: missing modifier pictures are no longer reported in error.log (`startup=0` brings it back) |
+| `modifiers_fast` | Adding one modifier into another (`CModifier::operator+=`) skips the empty slots of the ~650-slot modifier arrays and finds types by index instead of a linear search; the country modifiers are looked up without a thread-local lookup | not timed yet; most in the monthly tick (fleet scores for the great power ranking) | nothing: the same result, bit for bit |
+| `saves` | Saving: the save is compressed on all cores (zlib-ng) and numbers are written without a round trip through text; loading: the save is decompressed by libdeflate | autosave stutter 0.97 → 0.46 s | the compressed bytes of the .eu4 differ from vanilla's (the content is the same; vanilla loads such saves) |
 
 Single player only. In multiplayer most patches switch themselves off, but `tradition_refresh` changes the game's
 calculation and would desync you from players without it (it is off by default): **remove the DLL before playing multiplayer.**
@@ -65,11 +73,14 @@ calculation and would desync you from players without it (it is off by default):
 |---|---|---|
 | `tradition_refresh` | `0` | `0` |
 | `speed5_frame_interval` | `0.25` (seconds) | `0` |
-| `days_per_frame` | `3` | `1` |
+| `days_per_frame` | `1` | `1` |
 | `diplomacy_change_monthly` | `1` | `0` |
 | `estates_monthly_validity` | `1` | `0` |
 | `monthly_skip_dead_tags` | `1` | `0` |
 | `prefetch` | `1` | `0` |
+| `startup` | `1` | `0` |
+| `saves` | `1` | `0` |
+| `modifiers_fast` | `1` | `0` |
 | `heap` | `game` (the `EU4Perf.ini` in the release sets `mimalloc_large`) | `game` |
 | `measure` | `0` | — |
 
@@ -91,6 +102,7 @@ scenario: new game 1444, observer mode, speed 5, 3–4 game years without pausin
    estates_monthly_validity=0
    monthly_skip_dead_tags=0
    prefetch=0
+   modifiers_fast=0
    heap=game
    measure=1
    ```
@@ -103,12 +115,13 @@ drift apart, so compare whole years, not single months: differences of about ±5
 
 ## Known limitations
 
-- Tested in observer mode (1444–1453) and in one normal campaign with every patch on (Muscovy, 1444–1450: wars,
-  annexations, sieges). It felt like vanilla, and "popup and pause" messages pause the game on the very day they
-  happen, also inside a `days_per_frame` step.
+- Tested in observer mode (1444–1453) and in normal campaigns with every patch on: Muscovy 1444–1450 (1.0.3; wars,
+  annexations, sieges), Kazan 1444–1482 on GOG and one ironman year on Steam (1.0.4). It felt like vanilla, and
+  "popup and pause" messages pause the game on the very day they happen, also inside a `days_per_frame` step. Saves
+  written with the DLL (GOG and Steam) load in vanilla and open in [pdx.tools](https://pdx.tools).
 - With `days_per_frame>1` the screenshot key does not work at speed 5: press it while paused.
 - **Ironman and achievements fully compatible.**
-- Only 1.37.5. At start the DLL looks for 30 places in `eu4.exe` by their byte signatures (made from the GOG build).
+- Only 1.37.5. At start the DLL looks for 93 places in `eu4.exe` by their byte signatures (made from the GOG build).
   If any one is missing or ambiguous, no game patch is installed and the game runs as vanilla; the log says which.
   The `heap` patch needs no address of the game and works either way.
 
@@ -133,15 +146,22 @@ build.bat -DEU4PERF_GAME_DIR="C:/GOG Games/Europa Universalis IV"
 ```
 
 The first form builds `build\version.dll`; the second (first configure only) also copies it next to `eu4.exe` after
-every build, unless the game is running. Dependencies: MinHook and mimalloc (vcpkg, static).
+every build, unless the game is running. Dependencies: MinHook, mimalloc, libdeflate and zlib-ng (vcpkg, static).
 
 Code layout: `src/Game.h` holds every address and field offset of `eu4.exe` (each with how sure it is), `src/Sig.cpp`
-finds the addresses by the signatures in `src/SigTable.inc`, `src/patches/` one file per patch, `src/measure/` the
+finds the addresses by the signatures in `src/SigTable.inc`, `src/patches/` one file per patch (`startup` has several), `third_party/nsyw/` code from EU4 Performance Accelerator, `src/measure/` the
 optional measurement, `src/proxy/` forwards the real `version.dll` exports. `tools/make_sigs.py` regenerates
 `SigTable.inc` from the GOG `eu4.exe` (Python with capstone).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Third-party licenses: [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+GPL-3.0 since 1.0.4, see [LICENSE](LICENSE). Versions 1.0.0–1.0.3 were released under the MIT license and stay
+under it. Third-party licenses: [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+Thanks to [nsYW](https://github.com/nsYW) and [EU4 Performance Accelerator](https://github.com/nsYW/EU4-Perf-Accelerator),
+an independent project of the same kind: several start-up, save and tick ideas here come from it (the file checksum
+after the databases, parallel save compression, the faster `CModifier::operator+=`), and from 1.0.4 on some of its
+code is used, with attribution, in `third_party/nsyw/` (its SDK under GPL-3.0, its thin layer under MIT): the
+one-pass script expander and the PhysFS lookup cache. Which part comes from where: [docs/PATCHES.md](docs/PATCHES.md).
 
 Not affiliated with or endorsed by Paradox Interactive. Europa Universalis is a trademark of Paradox Interactive AB.

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(EU4Perf VERSION 1.0.3 LANGUAGES CXX)
+project(EU4Perf VERSION 1.0.4 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,7 +11,9 @@ if(MSVC)
 endif()
 
 find_package(minhook CONFIG REQUIRED)
-find_package(mimalloc CONFIG REQUIRED)   # patches/Heap.cpp: the game's heap on mimalloc, optionally on large pages
+find_package(mimalloc CONFIG REQUIRED)
+find_package(zlib-ng CONFIG REQUIRED)     # patches/SaveZip.cpp
+find_package(libdeflate CONFIG REQUIRED)   # patches/StartupZip.cpp   # patches/Heap.cpp: the game's heap on mimalloc, optionally on large pages
 
 add_library(eu4perf SHARED
     src/proxy/version.def
@@ -40,16 +42,35 @@ add_library(eu4perf SHARED
     src/patches/DeadTags.cpp
     src/patches/Heap.cpp
     src/patches/Prefetch.cpp
+    src/patches/Startup.cpp
+    src/patches/StartupMeta.cpp
+    src/patches/StartupVfs.cpp
+    src/patches/StartupZip.cpp
+    src/patches/StartupTriggers.cpp
+    src/patches/StartupMusic.cpp
+    src/patches/SaveZip.cpp
+    src/patches/SaveWriter.cpp
+    src/patches/Modifiers.cpp
+    third_party/nsyw/sdk/clausewitz_kit/src/physfs_vfs_cache.cpp
+    third_party/nsyw/sdk/clausewitz_kit/src/metascript_expander.cpp
     src/measure/Counters.h
     src/measure/Counters.cpp
     src/measure/Measure.h
-    src/measure/Measure.cpp)
-target_include_directories(eu4perf PRIVATE src)
+    src/measure/Measure.cpp
+    src/measure/SaveTiming.h
+    src/measure/SaveTiming.cpp
+    src/measure/TickCounters.cpp)
+target_include_directories(eu4perf PRIVATE src third_party/nsyw)
+# EU4 Performance Accelerator's SDK files include each other by bare name (third_party/nsyw/README.md)
+target_include_directories(eu4perf PRIVATE third_party/nsyw/sdk/algo_core/src third_party/nsyw/sdk/engine_core/src
+                           third_party/nsyw/sdk/clausewitz_kit/src)
 target_compile_definitions(eu4perf PRIVATE EU4PERF_VERSION="${PROJECT_VERSION}")
 set_target_properties(eu4perf PROPERTIES OUTPUT_NAME "version")
 target_link_options(eu4perf PRIVATE /MAP)   # build/version.map: addresses for crash reports and the TLS callback order
 target_link_libraries(eu4perf PRIVATE minhook::minhook $<IF:$<TARGET_EXISTS:mimalloc-static>,mimalloc-static,mimalloc>
-                      psapi advapi32 synchronization)
+                      $<IF:$<TARGET_EXISTS:libdeflate::libdeflate_static>,libdeflate::libdeflate_static,libdeflate::libdeflate_shared>
+                      zlib-ng::zlib
+                      psapi advapi32 synchronization shell32 ole32)
 
 # Optional: -DEU4PERF_GAME_DIR=<folder with eu4.exe> copies version.dll there after each build.
 set(EU4PERF_GAME_DIR "" CACHE PATH "EU4 install folder (eu4.exe); empty: no copy")

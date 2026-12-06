@@ -1,8 +1,10 @@
 {
   "name": "eu4perf",
-  "version-string": "1.0.3",
+  "version-string": "1.0.4",
   "dependencies": [
     "minhook",
-    "mimalloc"
+    "mimalloc",
+    "libdeflate",
+    "zlib-ng"
   ]
 }

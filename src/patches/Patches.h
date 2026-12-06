@@ -2,6 +2,8 @@
 // The speed patches. Each one changes what the game does, so each has its own switch (Config.h); why each is safe and
 // what it measured: docs/PATCHES.md.
 
+#include <cstdint>
+
 namespace perf::patches {
 
 // tradition_refresh: army/navy tradition changes inside a day recalculate the modifiers only, instead of the full
@@ -25,6 +27,43 @@ bool installMonthlySkipDeadTags();
 
 // prefetch: a helper thread reads the next countries of the daily serial country loop into the shared L3.
 bool installPrefetch();
+
+// startup: the file checksum waits until the databases are loaded (no fight over the VFS lock), and the call-stack log
+// of CalculateNeighborPaths is skipped. Before the loading thread starts: installed with the others, ~0.5 s in.
+bool installStartup();
+// startup_meta: CMetaScriptTemplate argument/macro substitution in one pass instead of a rebuild per placeholder;
+// verify = also run the game's and log differences. The report goes to the log when loading is done (InitEU4
+// returns, patches/Startup.cpp).
+bool installStartupMeta(bool verify);
+void reportStartupMeta();
+// startup_vfs: PhysFS stat (and opens of missing files) answered from folder listings until loading is done.
+bool installStartupVfs(bool verify);
+void endStartupVfs();   // loading is done (onLoadingDone): back to the game's calls, report to the log
+// startup_zip: a zip entry read whole from its start is inflated by libdeflate in one call (stays on after loading).
+bool installStartupZip(bool verify);
+void reportStartupZip();
+// startup_triggers: CTriggerOptimizer::GetProfileGuidedRank from numbered trees instead of a rebuilt tree per call.
+bool installStartupTriggers(bool verify);
+void endStartupTriggers();
+// startup_music: inside LoadAssetsAudio, AudioMusicCreate's whole-file AudioMusicOpen (metadata only) on worker threads.
+bool installStartupMusic(bool verify);
+void reportStartupMusic();
+void onLoadingDone();   // patches/Startup.cpp: InitEU4 returned (the loading thread is done)
+
+// saves: a save's zip entries compressed in parallel by zlib-ng (other compressed bytes, the same content), and zip
+// entries inflated by libdeflate when a save loads; verify = the game still writes and reads, the patch's results are
+// compared with it (docs/saves.md).
+bool installSaveZip(bool verify);
+// saves, serialisation: short arrays and fixed-point values written without the round trip through text (the same
+// bytes).
+bool installSaveWriter(bool verify);
+void takeSaveWriterStats(uint64_t& calls, uint64_t& elems, uint64_t& fixed, uint64_t& checked,
+                         uint64_t& mismatch);   // since the last take
+
+// modifiers_fast: CModifier::operator+= (dense sources, big sparse destinations) and CCountryCachedData::GetModifiers
+// (no thread-local lookup when not calculating) with the game's result; verify = also run the game's and compare;
+// report = a line per game month (docs/tick.md).
+bool installModifiersFast(bool verify, bool report);
 
 // heap = game | mimalloc | mimalloc_large: the game's heap on mimalloc, optionally on large pages. Installed from
 // DllMain, before the game's CRT starts (the mode is read even earlier, in a TLS callback); reported once the log is open.

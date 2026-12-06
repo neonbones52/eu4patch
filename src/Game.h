@@ -91,6 +91,144 @@ inline constexpr uint32_t GS_ActiveCountries_nSize = 0x1D14;
 inline uint64_t Ret_DailyUpdateSerialCountry_Country = 0;   // after the call at 0x14075A3CB (A)
 inline constexpr uint32_t kCountrySize = 39800;              // sizeof(CCountry) (Ghidra layout)
 
+// Start-up (patches/Startup.cpp, docs/startup.md).
+// Music assets (patches/StartupMusic.cpp), A: AudioMusicCreate's code around the call.
+inline uint64_t LoadAssetsAudio = 0;           // NAssetFactoryAudio::LoadAssetsAudio, main thread, before loading
+inline uint64_t AudioMusicOpen = 0;            // OggVorbis_File* (SMusicDesc*, bool inMemory)
+inline uint64_t Ret_AudioMusicCreate_Open = 0; // after AudioMusicCreate's call of AudioMusicOpen(desc, true)
+inline uint64_t Ogg_Clear = 0;                 // int ov_clear(OggVorbis_File*)
+inline uint64_t Operator_DeleteSized = 0;      // void operator delete(void*, size_t)
+inline uint64_t EU4Application_InitEU4 = 0;         // (this): the loading thread's work; returns when loading is done
+inline uint64_t TriggerOptimizer_GetProfileGuidedRank = 0;   // uint64 (this, CTrigger*) (A; patches/StartupTriggers.cpp)
+inline uint64_t EU4Application_LoadDatabases = 0;   // (this): the ~60 databases, on the loading thread (B)
+inline uint64_t Version_SetupFromManifestFile = 0;  // (CVersion*, const CString* manifest): opens and hashes every
+                                                    // file of checksum_manifest.txt; CCreateChecksumTask, a worker (A)
+inline uint64_t PdxTraceCallStack = 0;              // (CString* out, int skip, int depth) (A: call site)
+inline uint64_t Ret_CalculateNeighborPaths_TraceCallStack = 0;   // after the call at 0x140A4058E; the result is
+                                                                 // only logged (A)
+// The anonymous CModifierPictureVerifierTask::operator()(this): a worker drains a queue of CGraphicalModifier* that the
+// loading thread fills and logs the ones whose pictures do not exist (A: 0x1408D7300).
+inline uint64_t ModifierPictureVerifierTask_Run = 0;
+inline constexpr uint32_t PVTask_pData = 0x0;      // CVerifierData* (A)
+inline constexpr uint32_t PVData_pMutex = 0x0;     // _Mtx_t of _AccessMutex (A)
+inline constexpr uint32_t PVData_pQueue = 0x10;    // CGraphicalModifier**: _ModifiersToCheck data (A)
+inline constexpr uint32_t PVData_nQueue = 0x1C;    // int: its size; the task pops from the end (A)
+inline constexpr uint32_t PVData_bCanQuit = 0xA8;  // bool: set when loading is done; the task ends once it sees it with
+                                                   // an empty queue (A)
+// Scripted effect/trigger templates (patches/StartupMeta.cpp). Both (this, CString* source in/out, args[, params]);
+// they walk the placeholders backwards and rebuild the whole source for each (B; layout A).
+inline uint64_t MetaScript_ProcessSourceForArguments = 0;   // $arg$: CPdxArray<SArgumentData> (0x28: name, start, end)
+inline uint64_t MetaScript_ProcessSourceForMacros = 0;      // [[arg]...]: this->_Macros, SMacroData 0x50 at +0x78/+0x84
+inline uint64_t StdString_Assign = 0;   // std::string& std::string::assign(const char*, size_t), the game's (A: call)
+// PhysFS (win32 platform layer; patches/StartupVfs.cpp), B: decompilation, the GOG build's names.
+inline uint64_t Physfs_PlatformStat = 0;     // int (const char* utf8, PHYSFS_Stat*, int follow): GetFileAttributesExW
+inline uint64_t Physfs_DoOpen = 0;           // HANDLE (const char* utf8, DWORD access, DWORD creation): CreateFileW,
+                                             // INVALID_HANDLE_VALUE on failure; platformOpenRead/Write/Append call it
+inline uint64_t Physfs_PlatformDelete = 0;   // int (const char* utf8)
+inline uint64_t Physfs_PlatformMkDir = 0;    // int (const char* utf8)
+inline uint64_t Physfs_FileTimeToUnix = 0;   // int64 (const FILETIME*): local time zone + _mktime64; -1 and the error
+                                             // code on failure
+inline uint64_t Physfs_ZipRead = 0;          // int64 ZIP_read(PHYSFS_Io*, void* buf, uint64 len) (patches/StartupZip.cpp)
+inline uint64_t Physfs_SetErrorCode = 0;     // void PHYSFS_setErrorCode(int)
+inline uint64_t Physfs_WinErrMap = 0;        // int (DWORD win32 error): PHYSFS_ErrorCode, 0 = none
+inline uint64_t Mtx_lock = 0;     // int _Mtx_lock(_Mtx_t), the static CRT's (Ghidra name)
+inline uint64_t Mtx_unlock = 0;   // int _Mtx_unlock(_Mtx_t)
+
+// Saves (docs/saves.md), B: decompilation. An autosave: CInGameIdler -> HandleAutosave -> SaveHelper_Autosave ->
+// (ironman) HandleIronmanSave -> HandleLocalIronmanSave -> SaveHelper_Save -> DoLocalIronmanSave -> GameState_Save ->
+// CSaveGameWriter::RunSaveGameTask -> GameStateSaveTask_Run, all on the main thread: SaveToSaveGame three times
+// (gamestate, meta, ai) into memory files, a CZipArchive in memory (AddFile / WriteDeflateCompressed, zlib 1.2.3
+// level 3), then the archive is written to the .tmp file; DoLocalIronmanSave then backs up the old save and renames.
+inline uint64_t SaveHelper_Autosave = 0;          // void ()
+inline uint64_t SaveHelper_Save = 0;              // ESaveStatusEnum (SSaveGameParameters*)
+inline uint64_t Save_MoveLocalSaveToBackup = 0;   // bool (SSaveGameParameters*)
+inline uint64_t GameState_Save = 0;               // bool (CCurrentGameState*, CFile*, bool, bool, bool, bool)
+inline uint64_t GameStateSaveTask_Run = 0;        // void (CGameStateSaveTask*)
+inline uint64_t SaveGame_SaveToSaveGame = 0;      // bool (CFile*, CPersistent*, const char*, uint64)
+inline uint64_t Zip_AddFile = 0;                  // bool (CZipArchive*, CFile*, CString*, int method, int level)
+inline uint64_t Zip_WriteDeflateCompressed = 0;   // int (CZipArchive*, CFile* src, uint8* scratch, uint64 scratchSize,
+                                                  //      uint32* crc, int level): compressed bytes, 0 on failure
+inline uint64_t Zip_ExtractFile = 0;              // bool (CZipArchive*, CFile* out, CString* name)
+inline uint64_t GameSetup_LoadFile = 0;           // bool NGameSetup::LoadFile(CEU4Application*, CSession*, const char*
+                                                  // path, CBlob*, bool): reads the save, inflates "gamestate" by
+                                                  // CZipArchive::ExtractFileThreaded (ExtractFile in a TBB task while
+                                                  // this thread keeps the session going), then CCurrentGameState::Load
+// CZipArchive (A: ExtractFile): CFile* _pFile +0x00, SZipArchiveCentralDirectoryHeader** headers +0x10 (a vector),
+// uint16 entry count +0x32 (_DirectoryEnd.nNumTotalEntries). The header: the central directory record as in the file
+// from +0x00 (flags +0x08, method +0x0A, CRC +0x10, sizes +0x14/+0x18, name length +0x1C, local header offset +0x2A),
+// char* name +0x30.
+inline uint64_t GameState_LoadLoader = 0;         // bool (CCurrentGameState*, CSaveGameLoader*): every load of a save
+                                                  // (menu, console, and "Continue", which goes through the session's LoadFile)
+inline uint64_t SaveGameLoader_UnzipFile = 0;     // bool (CFile* zip, CMemoryFile* out, CString* name)
+// Serialisation (patches/SaveWriter.cpp), A: the assembly of the functions named.
+inline uint64_t Writer_WriteUniformShorts = 0;   // void CWriter::WriteUniformWithSpace<CArray<short>>(CWriter*, int label,
+                                                 //      CArray<short>*): label, start list, indent, per element
+                                                 //      sprintf("%d") into a CToken 0xC + CWriter::Write, new line, end list
+inline uint64_t Writer_WriteFixed = 0;           // void CWriter::Write(CWriter*, const CFixedPoint*): snprintf
+                                                 //      "%d.%03d" of value/1000, value%1000 into a CToken 0xD, then
+                                                 //      CWriter::Write; 217 call sites (A)
+inline uint64_t Writer_WriteLabel = 0;           // void (CWriter*, int)
+inline uint64_t Writer_WriteStartList = 0;       // void (CWriter*), and the three below
+inline uint64_t Writer_WriteIndent = 0;
+inline uint64_t Writer_WriteNewLine = 0;
+inline uint64_t Writer_WriteEndList = 0;
+inline uint64_t MemoryFile_Ctor = 0;   // CMemoryFile* (this, uchar* buf, int capacity, CBlob* overflow, EFileType,
+                                       //               EFileMode, bool deleteBuffer, bool deleteBlob) (B)
+inline uint64_t MemoryFile_Dtor = 0;   // void (this)
+inline uint64_t Lexer_nBase = 0;        // int CLexer::_nBase: CWriter::Write writes a token t with _nBase < t <
+inline uint64_t Lexer_nUsedLookup = 0;  // int CLexer::_nUsedLookupIndicies   _nUsedLookupIndicies as a lookup string
+// CWriter (A: SaveToSaveGame builds one on its stack): vtable +0x00, int _Level +0x08, CFile* _pFile +0x10,
+// bool _bFileIsBinary +0x18, bool _bDeleteFile +0x19; 0x20 bytes. CFile: EFileType _Type +0x10 (BINARY_FILE = 0).
+inline constexpr uint32_t Writer_pFile = 0x10;
+inline constexpr uint32_t Writer_bBinary = 0x18;
+inline constexpr uint32_t kWriterSize = 0x20;
+inline constexpr uint32_t FileVt_Length = 0x88;   // CFile vtable: int (this), the file's length (A: WriteDeflateCompressed)
+
+// Tick (docs/tick.md): measure/TickCounters.cpp and patches/Modifiers.cpp. B: decompilation of the GOG build; the
+// Steam functions are the same instruction for instruction (checked 2026-12-06).
+inline uint64_t Country_RefreshKnowledge = 0;         // void (this, const char* fileline): rebuilds what the country
+                                                      // knows (neighbours, allies, spy networks, ...)
+inline uint64_t Country_UpdateOpinionCacheAll = 0;    // void (this, bool): ParallelFor over all countries,
+                                                      // _OpinionCache[i] = CalculateOpinionValue(this, i)
+inline uint64_t Country_UpdateOpinionCachePair = 0;   // void (this, CCountryTag by value, bool): one entry
+inline uint64_t CB_UpdateIfNeeded = 0;      // bool CCountryCasusBellis::UpdateCasusBellisIfNeeded(this, fileline)
+inline uint64_t CB_Update = 0;              // void UpdateCasusBellis(this, bool withCache, fileline): two
+                                            // CRandom::GetIntegerForMacro, then GainLostCache(this, r1, r2) if withCache
+inline uint64_t CB_UpdateGainLostCache = 0; // void (this, int seed1, int seed2)
+inline uint64_t CB_UpdateGainedCache = 0;   // anonymous UpdateGainedCasusBellisCache(CArray<CArray<CCountryTag>>* gained,
+                                            // CCountry*, CEventScope*, CEventScope*, CGameState*, SCBCheckedCache*)
+inline uint64_t AndTrigger_Evaluate = 0;    // bool CAndTrigger::Evaluate(this, CEventScope*)
+inline uint64_t Modifier_AddAssign = 0;     // CModifier& CModifier::operator+=(this, const CModifier&) (A)
+inline uint64_t Modifier_GetValue = 0;      // int* CModifier::GetValue(this, int* out, ModifierType) (A)
+inline uint64_t Operator_NewArray = 0;      // void* operator new[](size_t), the game's (A: operator+= grows with it)
+inline uint64_t CountryCachedData_GetModifiers = 0;   // CCountryModifiers* (this): tbb ETS lookup, then
+                                                      // _Modifiers unless it is being calculated elsewhere (A)
+inline uint64_t CountryCachedData_CalculateModifiers = 0;   // void (this)
+inline uint64_t Country_CalcScoreForDiplomacy = 0;    // CFixedPoint (this, CString*) (CalculateRanks -> SetScore)
+inline uint64_t Unit_GetTotalNumOfCannons = 0;        // int (this)
+// CCountry fields (B: Ghidra layout; the Steam CCountry is the same, CLAUDE.md)
+inline constexpr uint32_t C_OpinionCache = 0x2380;        // CArray<short> (std::vector: first, last, end)
+inline constexpr uint32_t C_CasusBellis = 0x23C8;         // CCountryCasusBellis*
+inline constexpr uint32_t C_bUpdateOpinionCache = 0x2889; // bool
+inline constexpr uint32_t C_CachedData = 0x28C0;          // CCountryCachedData: _pParent +0, _Modifiers +8 (28152 B)
+inline constexpr uint32_t CCD_Modifiers = 0x8;            // CCountryModifiers: EState _State +0 (1 = CALCULATING, A),
+                                                          // CModifier Modifier +8 (the country's total)
+inline constexpr uint32_t CM_Total = 0x8;                 // CCountryModifiers::Modifier
+// CModifier (192 B, A: operator+= / GetValue / AddValue): bool _bDense +0x10; CArray<const CModifier*> _Added +0x38
+// (first, last +0x40, end +0x48); _Elements (CPdxHybridArray<SModifierElement {int id; int value;}, 8, int>) +0x50:
+// data +0x58, capacity +0x60, size +0x64. A dense modifier keeps the element of type t at index t for t < 0x286.
+inline constexpr uint32_t Mod_bDense = 0x10;
+inline constexpr uint32_t Mod_AddedLast = 0x40;
+inline constexpr uint32_t Mod_AddedEnd = 0x48;
+inline constexpr uint32_t Mod_pData = 0x58;
+inline constexpr uint32_t Mod_nCapacity = 0x60;
+inline constexpr uint32_t Mod_nSize = 0x64;
+inline constexpr int32_t kModNone = 0x286;                // _MODIFIER_NONE_: skipped by operator+=
+// CCountryCasusBellis: bool _bCasusBellisNeedRefresh +0x18, CArray<CArray<CCountryTag>> _GainedCasusBellisCache +0x20
+// and _LostCasusBellisCache +0x38, one list per CB type, emptied by UpdateCasusBellis after it applies them.
+inline constexpr uint32_t CB_Gained = 0x20;
+inline constexpr uint32_t CB_Lost = 0x38;
+
 } // namespace addr
 
 struct Ymd {

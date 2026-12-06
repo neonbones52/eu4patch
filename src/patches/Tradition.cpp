@@ -66,6 +66,7 @@ void beforeCountryDaily(void* country, void*) {
     if (takePending(country) && !field<bool>(country, addr::C_bNeedsRefresh)) {
         const int64_t t0 = measure::now();
         t_ownRecalc = true;
+        // through the hook, so other subscribers (the tick counters) see it too
         reinterpret_cast<void (*)(void*, const char*, bool)>(rva(addr::Country_CalculateModifier))(country, kOwnFileline,
                                                                                                   false);
         t_ownRecalc = false;
@@ -73,17 +74,15 @@ void beforeCountryDaily(void* country, void*) {
     }
 }
 
-void (*g_calcModifier)(void*, const char*, bool) = nullptr;
-void hkCalcModifier(void* country, const char* fileline, bool b) {
+void beforeCalcModifier(void* country, const char*) {
     if (!t_ownRecalc && takePending(country)) measure::add(measure::TradGameRecalc);
-    g_calcModifier(country, fileline, b);
 }
 
 } // namespace
 
 bool installTradition() {
     bool ok = country::onDaily(&beforeCountryDaily);
-    ok &= hook(addr::Country_CalculateModifier, &hkCalcModifier, &g_calcModifier, "CCountry::CalculateModifier");
+    ok &= country::onCalculateModifier(&beforeCalcModifier, nullptr);
     using Army = Setter<&addr::Str_SetArmyTraditionFileline>;
     using Navy = Setter<&addr::Str_SetNavyTraditionFileline>;
     ok &= hook(addr::Country_SetArmyTradition, &Army::hk, &Army::orig, "CCountry::SetArmyTradition");

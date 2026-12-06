@@ -3,7 +3,7 @@ Packs a release: dist\EU4Perf-<version>.zip with version.dll (build it first wit
 EU4Perf.ini (packaging\), grant_lock_pages.ps1, README.md, LICENSE and THIRD_PARTY_NOTICES.txt; prints SHA-256 of the
 zip and of version.dll for the release notes.
 
-  powershell -ExecutionPolicy Bypass -File tools\package.ps1 -Version 1.0.3
+  powershell -ExecutionPolicy Bypass -File tools\package.ps1 -Version 1.0.4
 #>
 param([Parameter(Mandatory)][string]$Version)
 $ErrorActionPreference = 'Stop'

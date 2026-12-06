@@ -57,21 +57,96 @@ FUNCS = [
     ('EstateType_IsValidForCountry', 0x1407223F0),
     ('Country_HasEstate', 0x14037BD90),
     ('Country_MonthlyUpdateSerial', 0x1402F3670),
+    ('Version_SetupFromManifestFile', 0x141706A70),   # (CVersion*, const CString* manifest): the startup file checksum
+    ('EU4Application_LoadDatabases', 0x1402085E0),
+    ('PdxTraceCallStack', 0x1414CFC80),
+    ('ModifierPictureVerifierTask_Run', 0x1408D7300),   # anonymous CModifierPictureVerifierTask::operator()
+    ('MetaScript_ProcessSourceForArguments', 0x140DAFF80),
+    ('MetaScript_ProcessSourceForMacros', 0x140DAFB90),
+    ('Physfs_PlatformStat', 0x1419EFE50),
+    ('Physfs_DoOpen', 0x1419F04C0),   # platformOpenRead/Write/Append call it
+    ('Physfs_PlatformDelete', 0x1419EF4E0),
+    ('Physfs_PlatformMkDir', 0x1419EFB00),
+    ('Physfs_ZipRead', 0x1419F1690),
+    ('EU4Application_InitEU4', 0x1402007D0),   # the loading thread's work (LoadingThread calls it)
+    ('TriggerOptimizer_GetProfileGuidedRank', 0x140B99C90),
+    ('LoadAssetsAudio', 0x1415C0730),
+    ('AudioMusicOpen', 0x141693890),   # PhysFS zip.c ZIP_read (no name in the pdb)
+    # Saves (docs/saves.md): the chain an ironman autosave runs on the main thread, and loading
+    ('SaveHelper_Autosave', 0x1405CB5D0),          # EU4SaveGameHelper::Autosave()
+    ('SaveHelper_Save', 0x1405CB8B0),              # EU4SaveGameHelper::Save(SSaveGameParameters*)
+    ('Save_MoveLocalSaveToBackup', 0x1405C4C00),   # anonymous MoveLocalSaveToBackup(SSaveGameParameters*)
+    ('GameState_Save', 0x14074AC20),               # CCurrentGameState::Save(this, CFile*, bool, bool, bool, bool)
+    ('GameStateSaveTask_Run', 0x1405CE0C0),        # CGameStateSaveTask::operator()(this)
+    ('SaveGame_SaveToSaveGame', 0x1414DDA70),      # SaveGame::SaveToSaveGame(CFile*, CPersistent*, const char*, u64)
+    ('Zip_AddFile', 0x1415328A0),                  # CZipArchive::AddFile(this, CFile*, CString*, method, level)
+    ('Zip_WriteDeflateCompressed', 0x141533690),   # CZipArchive::WriteDeflateCompressed(this, CFile*, buf, size, crc*, level)
+    ('Zip_ExtractFile', 0x141532BE0),              # CZipArchive::ExtractFile(this, CFile*, CString*)
+    ('Writer_WriteFixed', 0x140246B90),            # CWriter::Write(const CFixedPoint*): every fixed-point value of a save
+    ('GameSetup_LoadFile', 0x140D83330),           # NGameSetup::LoadFile(app, CSession*, path, CBlob*, bool): "Continue"
+    ('GameState_LoadLoader', 0x14074AAA0),         # CCurrentGameState::Load(this, CSaveGameLoader*): every save load
+    ('SaveGameLoader_UnzipFile', 0x1405CCBF0),     # CSaveGameLoader::UnzipFile(CFile*, CMemoryFile*, CString*)
+    # Tick (docs/tick.md): the counters (measure/TickCounters.cpp) and the modifier patch (patches/Modifiers.cpp)
+    ('Country_RefreshKnowledge', 0x14093F060),          # CCountry::RefreshKnowledge(this, const char* fileline)
+    ('Country_UpdateOpinionCacheAll', 0x14038B0C0),     # CCountry::UpdateOpinionCache(this, bool)
+    ('Country_UpdateOpinionCachePair', 0x14038B210),    # CCountry::UpdateOpinionCache(this, CCountryTag, bool)
+    ('CB_UpdateIfNeeded', 0x1404425C0),                 # CCountryCasusBellis::UpdateCasusBellisIfNeeded(this, fileline)
+    ('CB_Update', 0x140442EB0),                         # CCountryCasusBellis::UpdateCasusBellis(this, bool, fileline)
+    ('CB_UpdateGainLostCache', 0x1404425F0),            # CCountryCasusBellis::UpdateCasusBellisGainLostCache(this, int, int)
+    ('CB_UpdateGainedCache', 0x140440C70),              # anonymous UpdateGainedCasusBellisCache (6 arguments)
+    ('AndTrigger_Evaluate', 0x140B969B0),               # bool CAndTrigger::Evaluate(this, CEventScope*)
+    ('Modifier_GetValue', 0x1408E5E00),                 # int* CModifier::GetValue(this, int* out, ModifierType)
+    ('CountryCachedData_GetModifiers', 0x14093C980),    # CCountryModifiers* CCountryCachedData::GetModifiers(this)
+    ('CountryCachedData_CalculateModifiers', 0x14093C360),   # void (this)
+    ('Country_CalcScoreForDiplomacy', 0x1403BC510),     # CFixedPoint CCountry::CalcScoreForDiplomacy(this, CString*)
+    ('Unit_GetTotalNumOfCannons', 0x140D52DB0),         # int CUnit::GetTotalNumOfCannons(this)
 ]
 RETS = [   # name, return address, function containing the call, expected callee
     ('Ret_DailyUpdateSerial_UpdateEstates', 0x1402EF520, 0x1402EE230, 'Country_UpdateEstates'),
     ('Ret_MonthlyUpdate_CountrySerial', 0x14075CF08, 0x14075C850, 'Country_MonthlyUpdateSerial'),
     ('Ret_DailyUpdateSerialCountry_Country', 0x14075A3D0, 0x14075A290, 'Country_DailyUpdateSerial'),
+    ('Ret_CalculateNeighborPaths_TraceCallStack', 0x140A40593, 0x140A40530, 'PdxTraceCallStack'),
+    ('Ret_AudioMusicCreate_Open', 0x14168EABD, 0x14168E8C4, 'AudioMusicOpen'),   # a .pdata part of AudioMusicCreate
 ]
 RIPS = [   # name, target, function with an instruction that addresses it
     ('CurrentGameState_pInstance', 0x142323CF8, 0x14075A670),   # DailyUpdateAI
     ('RenderIntervalTable', 0x141C1CBE8, 0x140769060),          # RenderFrameIfNeeded, its only reader
     ('Str_SetArmyTraditionFileline', 0x141C45900, 0x1403570A0),
     ('Str_SetNavyTraditionFileline', 0x141C45950, 0x140357170),
+    ('Lexer_nBase', 0x14233B9A0, 0x1416F2490),          # CLexer::_nBase, as CWriter::Write compares a token with it
+    ('Lexer_nUsedLookup', 0x14233B9A4, 0x1416F2490),    # CLexer::_nUsedLookupIndicies
 ]
 CALLS = [   # name, target, the call instruction, function containing it
     # its start differs on Steam (an extra call); RenderFrameIfNeeded calls it
     ('Application_UpdateOneFrame', 0x1414BC400, 0x140769172, 0x140769060),
+    # the static CRT's std::mutex lock/unlock, as the picture verifier calls them
+    ('Mtx_lock', 0x1419FD64C, 0x1408D7339, 0x1408D7300),
+    ('Mtx_unlock', 0x1419FD670, 0x1408D7379, 0x1408D7300),
+    # std::string::assign(const char*, size_t): the last one in ProcessSourceForArguments, into the source
+    ('StdString_Assign', 0x140095140, 0x140DB031F, 0x140DAFF80),
+    # PhysFS helpers, as __PHYSFS_platformStat calls them
+    ('Physfs_FileTimeToUnix', 0x1419EEEA0, 0x1419EFF90, 0x1419EFE50),
+    ('Physfs_WinErrMap', 0x1419F0610, 0x1419EFF35, 0x1419EFE50),
+    ('Physfs_SetErrorCode', 0x1419E2190, 0x1419F003F, 0x1419EFE50),
+    # what AudioMusicCreate does with AudioMusicOpen's result (in the .pdata part of it that holds the call)
+    ('Ogg_Clear', 0x1417F0700, 0x14168EAC8, 0x14168E8C4),
+    ('Operator_DeleteSized', 0x141723170, 0x14168EAD5, 0x14168E8C4),
+    # saves (patches/SaveWriter.cpp): CWriter::WriteUniformWithSpace<CArray<short>> - its start is shared by the other
+    # instances of the template, so found through CCountry::WriteMembers' call; the CWriter helpers it calls (its
+    # .pdata part 0x140421290); CMemoryFile's constructor and destructor as CGameStateSaveTask::operator() calls them
+    ('Writer_WriteUniformShorts', 0x140421270, 0x1402DF1E0, 0x1402DC660),
+    ('Writer_WriteLabel', 0x1416F2EA0, 0x140421298, 0x140421290),
+    ('Writer_WriteStartList', 0x1416F2370, 0x1404212A0, 0x140421290),
+    ('Writer_WriteIndent', 0x1416F2180, 0x1404212A8, 0x140421290),
+    ('Writer_WriteNewLine', 0x1416F20C0, 0x140421302, 0x140421290),
+    ('Writer_WriteEndList', 0x1416F2400, 0x14042130A, 0x140421290),
+    ('MemoryFile_Ctor', 0x141708840, 0x1405CE61D, 0x1405CE0C0),
+    ('MemoryFile_Dtor', 0x141708980, 0x1405CEC08, 0x1405CE0C0),
+    # CModifier::operator+=(this, const CModifier&): its first .pdata part is 5 instructions, too short to be unique;
+    # found through CCountryCachedData::CalculateModifiersFromSubjectToOverlord's call
+    ('Modifier_AddAssign', 0x1408E9650, 0x14093D027, 0x14093CC70),
+    # operator new[] as CModifier::operator+= grows its element array (its .pdata part 0x1408E9680)
+    ('Operator_NewArray', 0x141A1CF90, 0x1408E9751, 0x1408E9680),
 ]
 DISPS = [   # name, GOG offset, function with an instruction [reg + offset] (the first one is used)
     ('Idler_pGameSpeed', 0x408, 0x140812B20),     # CInGameIdler::Idle, this = r13
@@ -89,12 +164,38 @@ STEAM = {
     'Country_CheckDiplomacyChange': 0x1402EE070, 'Country_UpdateEstates': 0x14037C730,
     'EstateType_IsValidForCountry': 0x140723120, 'Country_HasEstate': 0x14037BEC0,
     'Country_MonthlyUpdateSerial': 0x1402F36C0,
+    'Version_SetupFromManifestFile': 0x14171CDF0, 'EU4Application_LoadDatabases': 0x140208620,
+    'PdxTraceCallStack': 0x1414D6110, 'ModifierPictureVerifierTask_Run': 0x1408D80D0,
+    'Mtx_lock': 0x141A139CC, 'Mtx_unlock': 0x141A139F0, 'Ret_CalculateNeighborPaths_TraceCallStack': 0x140A415D3,
     'Ret_DailyUpdateSerial_UpdateEstates': 0x1402EF570, 'Ret_MonthlyUpdate_CountrySerial': 0x14075DD48,
     'Ret_DailyUpdateSerialCountry_Country': 0x14075B210,
     'CurrentGameState_pInstance': 0x14233FE78, 'RenderIntervalTable': 0x141C33E18,
     'Str_SetArmyTraditionFileline': 0x141C5CBA8, 'Str_SetNavyTraditionFileline': 0x141C5C9F0,
     'Application_UpdateOneFrame': 0x1414C25A0,
     'Idler_pGameSpeed': 0x418, 'Idler_pApplication': 0x330,
+    'MetaScript_ProcessSourceForArguments': 0x140DB1800, 'MetaScript_ProcessSourceForMacros': 0x140DB1410,
+    'StdString_Assign': 0x140095110,
+    'Physfs_PlatformStat': 0x141A061D0, 'Physfs_DoOpen': 0x141A06840, 'Physfs_PlatformDelete': 0x141A05860,
+    'Physfs_PlatformMkDir': 0x141A05E80, 'Physfs_FileTimeToUnix': 0x141A05220, 'Physfs_WinErrMap': 0x141A06990,
+    'Physfs_SetErrorCode': 0x1419F8510, 'Physfs_ZipRead': 0x141A07A10,
+    'EU4Application_InitEU4': 0x140200810, 'TriggerOptimizer_GetProfileGuidedRank': 0x140B9B4E0,
+    'LoadAssetsAudio': 0x1415C9C10, 'AudioMusicOpen': 0x1416A9A40, 'Ret_AudioMusicCreate_Open': 0x1416A4C6D,
+    'Ogg_Clear': 0x141806A80, 'Operator_DeleteSized': 0x1417394F0,
+    'SaveHelper_Autosave': 0x1405CBB00, 'SaveHelper_Save': 0x1405CBDE0, 'Save_MoveLocalSaveToBackup': 0x1405C5170,
+    'GameState_Save': 0x14074BA20, 'GameStateSaveTask_Run': 0x1405CE5F0, 'SaveGame_SaveToSaveGame': 0x1414E3F00,
+    'Zip_AddFile': 0x14153B9A0, 'Zip_WriteDeflateCompressed': 0x14153C790, 'Zip_ExtractFile': 0x14153BCE0,
+    'GameState_LoadLoader': 0x14074B8A0, 'GameSetup_LoadFile': 0x140D84B80, 'Writer_WriteFixed': 0x140246BC0, 'SaveGameLoader_UnzipFile': 0x1405CD120,
+    'Writer_WriteUniformShorts': 0x1404213A0, 'Writer_WriteLabel': 0x141709280, 'Writer_WriteStartList': 0x141708750,
+    'Writer_WriteIndent': 0x141708560, 'Writer_WriteNewLine': 0x1417084A0, 'Writer_WriteEndList': 0x1417087E0,
+    'MemoryFile_Ctor': 0x14171EBC0, 'MemoryFile_Dtor': 0x14171ED00,
+    'Lexer_nBase': 0x142357B2C, 'Lexer_nUsedLookup': 0x142357B28,
+    'Country_RefreshKnowledge': 0x14093FE30, 'Country_UpdateOpinionCacheAll': 0x14038B1F0,
+    'Country_UpdateOpinionCachePair': 0x14038B340, 'CB_UpdateIfNeeded': 0x1404426F0, 'CB_Update': 0x140442FE0,
+    'CB_UpdateGainLostCache': 0x140442720, 'CB_UpdateGainedCache': 0x140440DA0, 'AndTrigger_Evaluate': 0x140B98200,
+    'Modifier_GetValue': 0x1408E6BD0, 'CountryCachedData_GetModifiers': 0x14093D750,
+    'CountryCachedData_CalculateModifiers': 0x14093D130, 'Country_CalcScoreForDiplomacy': 0x1403BC640,
+    'Unit_GetTotalNumOfCannons': 0x140D54600, 'Modifier_AddAssign': 0x1408EA420,
+    'Operator_NewArray': 0x141A33310,
 }
 MIN_BYTES = 12       # shortest pattern accepted even when shorter ones are unique
 MARGIN_INSNS = 2     # instructions added after the fit, so the pattern stays unique in a slightly different build
