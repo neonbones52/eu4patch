@@ -94,8 +94,12 @@ import of `eu4.exe` and loads before the game starts), and the mode is read in a
 mimalloc's own, so that large pages can be requested. With 2 MB pages page walks drop to ~0.6% of cycles. The game
 computes exactly the same: only where its memory comes from changes.
 
-Large pages need the "Lock pages in memory" right (`tools/grant_lock_pages.ps1`); without it mimalloc falls back to
-normal pages, and the log says so.
+Large pages need the "Lock pages in memory" right (`tools/grant_lock_pages.ps1`). Before mimalloc starts, EU4Perf
+enables the right and takes one 2 MB page as a test; only then are large pages asked for. Without the right (or with
+no free large page) `mimalloc_large` runs exactly as `mimalloc`, and the log says why. Until 1.0.3 mimalloc was asked
+anyway: it only warned, then committed its memory 1 GB at a time (~0.9 GB more at the peak) and retried large pages
+on every request. If mimalloc ever runs out of memory, the block comes from the Windows heap instead of failing
+(and mimalloc is left alone for a second, so that a long load does not crawl).
 
 ## `prefetch` (~1%)
 

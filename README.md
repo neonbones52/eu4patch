@@ -52,7 +52,7 @@ calculation and would desync you from players without it (it is off by default):
    ```
 
    Restart your PC. The `EU4Perf.ini` of the release already asks for large pages (`heap=mimalloc_large`); without
-   the right the game simply stays on normal pages. The log line `patch heap: …` says which pages the game got
+   the right the game simply stays on normal pages, exactly as `heap=mimalloc`. The log line `patch heap: …` says which pages the game got
    (`LARGE (2 MB) pages` when it worked). `grant_lock_pages.ps1` without arguments shows the state, `-Revoke` takes the right back.
 
 **Uninstall:** delete `version.dll` (and `EU4Perf.ini`, `EU4Perf.log`).

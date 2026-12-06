@@ -14,7 +14,9 @@
 // exe's entry point). mimalloc reads its options in its own TLS callback, before any CRT initializer of this DLL; the
 // heap mode is therefore read in an earlier TLS callback (.CRT$XLAM sorts before mimalloc's .CRT$XLB) and large pages
 // requested through MIMALLOC_ALLOW_LARGE_OS_PAGES there. Large pages need the "Lock pages in memory" right
-// (tools/grant_lock_pages.ps1); without it mimalloc uses normal pages, which heapReport() logs.
+// (tools/grant_lock_pages.ps1); without it (or with no free large page) the option is not set at all and
+// mimalloc_large runs as mimalloc (largePagesAvailable(); heapReport() logs why). If mimalloc runs out of memory, the
+// block comes from the game's heap instead: the game does not survive a null.
 //
 // EU4Perf.ini [patches] heap = game (off) | mimalloc | mimalloc_large.
 #include <windows.h>
@@ -23,6 +25,7 @@
 
 #include <mimalloc.h>
 
+#include <atomic>
 #include <cstring>
 #include <string>
 
@@ -70,19 +73,76 @@ Mode readMode() {
     return kGame;
 }
 
+// Why mimalloc_large runs on normal pages, or null. mimalloc itself, when large pages are asked for and the right is
+// missing, only warns and keeps the option on: arenas are then committed whole up front (arena_eager_commit=2 with
+// allow_large_os_pages; ~1 GB at start, ~+0.9 GB at the peak, measured 2026-12-06) and every OS allocation retries
+// MEM_LARGE_PAGES. So the option is set only after one large page was really obtained; otherwise mimalloc_large is
+// mimalloc.
+const char* g_largeNote = nullptr;
+
+bool largePagesAvailable() {
+    const SIZE_T large = GetLargePageMinimum();
+    if (!large) {
+        g_largeNote = "no large page support";
+        return false;
+    }
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
+        g_largeNote = "OpenProcessToken failed";
+        return false;
+    }
+    TOKEN_PRIVILEGES tp{};
+    tp.PrivilegeCount = 1;
+    tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+    // AdjustTokenPrivileges succeeds without the right, with ERROR_NOT_ALL_ASSIGNED.
+    const bool enabled = LookupPrivilegeValueW(nullptr, L"SeLockMemoryPrivilege", &tp.Privileges[0].Luid) &&
+                         AdjustTokenPrivileges(token, FALSE, &tp, 0, nullptr, nullptr) &&
+                         GetLastError() == ERROR_SUCCESS;
+    CloseHandle(token);
+    if (!enabled) {
+        g_largeNote = "SeLockMemoryPrivilege not held (tools/grant_lock_pages.ps1)";
+        return false;
+    }
+    void* p = VirtualAlloc(nullptr, large, MEM_RESERVE | MEM_COMMIT | MEM_LARGE_PAGES, PAGE_READWRITE);
+    if (!p) {
+        g_largeNote = "no free large page (physical memory fragmented)";
+        return false;
+    }
+    VirtualFree(p, 0, MEM_RELEASE);
+    return true;
+}
+
 void NTAPI earlyTls(PVOID, DWORD reason, PVOID) {
     if (reason != DLL_PROCESS_ATTACH || !exeIsEu4()) return;
     g_mode = readMode();
-    if (g_mode == kMimallocLarge) SetEnvironmentVariableA(kLargePagesEnv, "1");
+    if (g_mode == kMimallocLarge && largePagesAvailable()) SetEnvironmentVariableA(kLargePagesEnv, "1");
 }
 
 // --- The hooks -------------------------------------------------------------------------------------------------------
+
+// After mimalloc fails, new blocks come from the game's heap for a second: a failing mimalloc allocation is slow (it
+// searches its arenas and retries the OS), and asking it again for every block made a load 5x slower (mimalloc limited
+// to 1 GB with MIMALLOC_RESERVE_OS_MEMORY + MIMALLOC_DISALLOW_OS_ALLOC, 2026-12-06). Zero in normal play: one relaxed load.
+std::atomic<ULONGLONG> g_miPausedUntil{0};
+
+bool miPaused() {
+    const ULONGLONG until = g_miPausedUntil.load(std::memory_order_relaxed);
+    return until && GetTickCount64() < until;
+}
+
+void miFailed() { g_miPausedUntil.store(GetTickCount64() + 1000, std::memory_order_relaxed); }
 
 using AllocFn = LPVOID(WINAPI*)(HANDLE, DWORD, SIZE_T);
 AllocFn g_alloc = nullptr;
 LPVOID WINAPI hkAlloc(HANDLE heap, DWORD flags, SIZE_T size) {
     if (heap != g_processHeap || (flags & ~(HEAP_ZERO_MEMORY | HEAP_NO_SERIALIZE))) return g_alloc(heap, flags, size);
-    return (flags & HEAP_ZERO_MEMORY) ? mi_zalloc(size) : mi_malloc(size);
+    if (miPaused()) return g_alloc(heap, flags, size);
+    void* p = (flags & HEAP_ZERO_MEMORY) ? mi_zalloc(size) : mi_malloc(size);
+    if (p) return p;
+    // mimalloc out of memory: the game's heap may still have room, and the game does not survive a null.
+    // Frees tell the two apart (mi_is_in_heap_region).
+    miFailed();
+    return g_alloc(heap, flags, size);
 }
 
 using RtlFreeFn = BOOLEAN(NTAPI*)(PVOID, ULONG, PVOID);
@@ -101,7 +161,17 @@ PVOID NTAPI hkReAlloc(PVOID heap, ULONG flags, PVOID p, SIZE_T size) {
     if (!p || !mi_is_in_heap_region(p)) return g_realloc(heap, flags, p, size);
     if (flags & HEAP_REALLOC_IN_PLACE_ONLY) return mi_expand(p, size);
     const size_t old = mi_usable_size(p);
-    void* q = mi_realloc(p, size ? size : 1);
+    void* q = nullptr;
+    if (!miPaused()) {
+        q = mi_realloc(p, size ? size : 1);
+        if (!q) miFailed();
+    }
+    if (!q) {   // mimalloc out of memory (p is still valid): move the block to the game's heap
+        q = g_alloc(g_processHeap, 0, size ? size : 1);
+        if (!q) return nullptr;
+        std::memcpy(q, p, old < size ? old : size);
+        mi_free(p);
+    }
     // HeapReAlloc zeroes from the old requested size, mimalloc only knows the usable one; the game's CRT never asks.
     if (q && (flags & HEAP_ZERO_MEMORY) && size > old) std::memset(static_cast<char*>(q) + old, 0, size - old);
     return q;
@@ -227,6 +297,7 @@ void heapReport() {
     logf("patch heap: %s, %s%s%s", kModeNames[g_mode], g_installed ? "installed before the game's CRT" : "NOT installed",
          g_installNote.empty() ? "" : ": ", g_installNote.c_str());
     if (!g_installed) return;
+    if (g_largeNote) logf("  large pages not asked for: %s; running as mimalloc on normal pages", g_largeNote);
     logf("  mimalloc %d, SeLockMemoryPrivilege %s, large page minimum %zu KB, probe block on %s", mi_version(),
          lockMemoryPrivilegeState(), GetLargePageMinimum() / 1024, largePageProbe());
 }
