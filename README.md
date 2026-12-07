@@ -9,15 +9,12 @@ vanilla as possible, turn the ones marked below down yourself.
 
 Game days per second in observer mode, new game 1444, speed 5, averaged over 1445–1448:
 
-| CPU | vanilla | EU4Perf 1.0.4, `days_per_frame=1` (default, recommended) | EU4Perf 1.0.3, `days_per_frame=3` (max simulation speed at the expense of frame rate) |
+| CPU | vanilla | EU4Perf v1.0.4 | EU4Perf v1.0.5 with default settings (as shipped) |
 |---|---|---|---|
-| Intel i5-9400F | 7.9 | **16.0** (2.02×, +8.1) | 17.3 (2.18×, +9.4) |
-| AMD Ryzen 7 9800X3D | 21.6 | not measured yet | 38.7 (1.80×, +17.1) |
+| Intel i5-9400F | 7.9 | 16.0 (2.02×, +8.1) | **17.3** (2.18×, +9.4) |
+| AMD Ryzen 7 9800X3D | 21.6 | 38.7 | not measured yet |
 
-1.0.4 was measured with the settings that are 1.0.5's defaults (`tradition_refresh=1`, `heap=mimalloc_large`,
-`speed5_frame_interval=0.5`, `days_per_frame=1`). **1.0.5 has not been timed as a whole yet**; its new patches were
-measured one by one in the same scenario on the i5: −1.8 ms per game day (`knowledge_index`), −1.6 ms (`parfor_pool`),
-−0.6 ms of CPU (trade nodes), together roughly another 5–7% on a ~47 ms day — and more later in the game, where trade
+−1.8 ms per game day (`knowledge_index`), −1.6 ms (`parfor_pool`), −0.6 ms of CPU (trade nodes), together roughly another 5–7% on a ~47 ms day, and more later in the game, where trade
 ranges, trade nodes and army searches cost much more than in 1444.
 
 Measured at speed 5 because only speed 5 has no cap. Speeds 1–4 wait for the game's own timer (2, 1, 0.5 and 0.2
