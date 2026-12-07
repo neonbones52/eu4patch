@@ -17,8 +17,24 @@
 // is &_Modifiers whatever the lookup says. The patch checks the state first and skips the lookup (~0.75% of the main
 // thread, hs_patched).
 //
+// GOG only (its definitions table has no Steam signature yet): CModifier::GetValue(this, out, type) (A: 0x1408E5E00). A dense modifier
+// answers type <= 0x286 by index; any other is scanned pair by pair for the first element of the type (0 when none), one
+// compare and branch per pair - and sparse lists of provinces and units hold hundreds of pairs. The value then goes to
+// the type's value object (definitions + type * 96 + 0x40) when there is one, else to *out. The patch scans 8 pairs a
+// step (AVX2: two 32-byte loads; SSE2: four 16-byte ones), the first pair of the type still wins, and reads exactly the
+// list's pairs; the rest is the game's code written out. A negative type goes to the game's function.
+//
+// GOG only, the idea from Bellows' province_modifier_view (MIT): CCountry::GetTolerance(this, out, province, religion)
+// (A: 0x1402FFC10) copies the province's whole modifier list (allocations, a string, reference counts) only so that
+// GetToleranceOfGroup can read the first pair of type 0x266 or 0x267 from it (Game.h). The copy keeps every pair but the
+// 0x286 placeholders, in order, so the first pair of any other type is the province list's own: the patch calls the
+// game's GetTolerance(this, out, CModifier*, religion) with a sparse view of the province's pairs instead (dense flag 0,
+// the pairs and their count, the rest zero), while the value objects of 0x266 and 0x267 are unset (they get the list).
+// RefreshKnowledge calls it for every owned province of the country, AI code too.
+//
 // tick_verify=1 (not written to the ini): every fast call also runs the game's function and compares: operator+= on a
-// copy of the destination's elements, GetModifiers the returned pointer. The game's result is what stays.
+// copy of the destination's elements, GetModifiers the returned pointer, GetValue the value (without a value object).
+// The game's result is what stays.
 #include <windows.h>
 
 #include <immintrin.h>
@@ -44,7 +60,10 @@ using game::field;
 
 // --- Per-thread counters (the primitives run on every thread; a shared atomic would bounce between cores) ---------
 
-enum Stat { AddFast, AddGame, AddGrow, GetFast, GetGame, Checked, kStatCount };
+enum Stat {
+    AddFast, AddGame, AddGrow, GetFast, GetGame, Checked, ValIndex, ValScan, ValScanLen, ValGame, TolView, TolGame, TolNoProvince,
+    kStatCount
+};
 struct alignas(64) Counters {
     std::atomic<uint64_t> v[kStatCount] = {};
 };
@@ -61,6 +80,15 @@ void inc(Stat s) {
         g_counters.push_back(c);
     }
     c->v[s].store(c->v[s].load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+}
+void addv(Stat s, uint64_t n) {
+    if (!g_report) return;
+    Counters* c = t_c;
+    if (!c) {
+        inc(s);   // makes the counters; one too many, once per thread
+        c = t_c;
+    }
+    c->v[s].store(c->v[s].load(std::memory_order_relaxed) + n, std::memory_order_relaxed);
 }
 uint64_t sum(Stat s) {
     std::lock_guard lock(g_cMutex);
@@ -332,6 +360,146 @@ void* hkGetModifiers(void* ccd) {
     return mine;
 }
 
+// --- GetValue ----------------------------------------------------------------------------------------------------
+
+using GetValueFn = int32_t* (*)(void*, int32_t*, int32_t);
+GetValueFn g_valOrig = nullptr;
+const uint8_t* const* g_defs = nullptr;   // where the game keeps the definitions table's address
+bool g_valVerify = false;
+bool g_valOn = false;
+
+// The first pair of type `id` among n >= 8 pairs, 8 a step; i = where the scalar tail starts.
+int32_t scanAvx2(const Pair* p, int32_t n, int32_t id, int32_t& i, bool& hit) {
+    const __m256i key = _mm256_set1_epi32(id);
+    int32_t r = 0;
+    hit = false;
+    for (; i + 8 <= n; i += 8) {
+        const __m256i a = _mm256_cmpeq_epi32(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + i)), key);
+        const __m256i b = _mm256_cmpeq_epi32(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + i + 4)), key);
+        // the ids are the even lanes: bit 2k of the mask is pair k
+        const unsigned m = (static_cast<unsigned>(_mm256_movemask_ps(_mm256_castsi256_ps(a))) & 0x55u) |
+                           ((static_cast<unsigned>(_mm256_movemask_ps(_mm256_castsi256_ps(b))) & 0x55u) << 8);
+        if (m) {
+            unsigned long bit;
+            _BitScanForward(&bit, m);
+            r = p[i + static_cast<int32_t>(bit >> 1)].val;
+            hit = true;
+            break;
+        }
+    }
+    _mm256_zeroupper();   // the game's code is SSE: no dirty upper halves left behind
+    return r;
+}
+
+int32_t scanSse2(const Pair* p, int32_t n, int32_t id, int32_t& i, bool& hit) {
+    const __m128i key = _mm_set1_epi32(id);
+    hit = false;
+    for (; i + 8 <= n; i += 8) {
+        const auto* q = reinterpret_cast<const __m128i*>(p + i);
+        const auto mask = [&](int k) {
+            return static_cast<unsigned>(_mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(_mm_loadu_si128(q + k), key)))) & 0x5u;
+        };
+        const unsigned m = mask(0) | (mask(1) << 4) | (mask(2) << 8) | (mask(3) << 12);
+        if (m) {
+            unsigned long bit;
+            _BitScanForward(&bit, m);
+            hit = true;
+            return p[i + static_cast<int32_t>(bit >> 1)].val;
+        }
+    }
+    return 0;
+}
+
+int32_t scan(const Pair* p, int32_t n, int32_t id) {
+    int32_t i = 0;
+    if (n >= 8) {
+        bool hit;
+        const int32_t r = g_avx2 ? scanAvx2(p, n, id, i, hit) : scanSse2(p, n, id, i, hit);
+        if (hit) return r;
+    }
+    for (; i < n; ++i)
+        if (p[i].id == id) return p[i].val;
+    return 0;
+}
+
+int32_t* hkGetValue(void* modV, int32_t* out, int32_t id) {
+    if (id < 0) {
+        inc(ValGame);
+        return g_valOrig(modV, out, id);
+    }
+    const auto* mod = static_cast<const uint8_t*>(modV);
+    const Pair* data = *reinterpret_cast<const Pair* const*>(mod + addr::Mod_pData);
+    int32_t v;
+    if (*reinterpret_cast<const bool*>(mod + addr::Mod_bDense) && id <= kNone) {
+        v = data[id].val;
+        inc(ValIndex);
+    } else {
+        const int32_t n = *reinterpret_cast<const int32_t*>(mod + addr::Mod_nSize);
+        v = n > 0 ? scan(data, n, id) : 0;
+        inc(ValScan);
+        if (n > 0) addv(ValScanLen, static_cast<uint64_t>(n));
+    }
+    void* obj = *reinterpret_cast<void* const*>(*g_defs + static_cast<uint64_t>(static_cast<uint32_t>(id)) * addr::kModDefSize +
+                                                addr::ModDef_pValueObject);
+    if (g_valVerify && !obj) {
+        g_valOrig(modV, out, id);
+        inc(Checked);
+        if (*out != v && g_mismatch.fetch_add(1) < 16)
+            logf("modifiers_fast: GetValue DIFFERS (type %d: the game's %d, ours %d)", id, *out, v);
+        return out;
+    }
+    if (obj) {
+        using ValueFn = void (*)(void*, int32_t*, const void*, int32_t*);
+        (*reinterpret_cast<ValueFn* const*>(obj))[1](obj, out, modV, &v);
+        return out;
+    }
+    *out = v;
+    return out;
+}
+
+// --- GetTolerance --------------------------------------------------------------------------------------------------
+
+using TolProvinceFn = int32_t* (*)(void* country, int32_t* out, void* province, void* religion);
+using TolModifierFn = int32_t* (*)(void* country, int32_t* out, const void* modifier, void* religion);
+TolProvinceFn g_tolOrig = nullptr;
+TolModifierFn g_tolWithModifier = nullptr;
+bool g_tolOn = false;
+
+bool tolValueObjectsUnset() {
+    const uint8_t* defs = *g_defs;
+    const auto obj = [&](int32_t t) {
+        return *reinterpret_cast<void* const*>(defs + static_cast<uint64_t>(t) * addr::kModDefSize + addr::ModDef_pValueObject);
+    };
+    return defs && !obj(addr::kModTolHeretic) && !obj(addr::kModTolHeathen);
+}
+
+int32_t* hkGetTolerance(void* country, int32_t* out, void* province, void* religion) {
+    if (!province) {
+        inc(TolNoProvince);
+        return g_tolOrig(country, out, province, religion);
+    }
+    if (!tolValueObjectsUnset()) {
+        inc(TolGame);
+        return g_tolOrig(country, out, province, religion);
+    }
+    const auto* list = static_cast<const uint8_t*>(province) + addr::P_Modifier;
+    alignas(16) uint8_t view[0xC8] = {};   // a CModifier as GetToleranceOfGroup reads it: sparse, the province's pairs
+    *reinterpret_cast<const void**>(view + addr::Mod_pData) = *reinterpret_cast<const void* const*>(list + addr::Mod_pData);
+    *reinterpret_cast<int32_t*>(view + addr::Mod_nSize) = *reinterpret_cast<const int32_t*>(list + addr::Mod_nSize);
+    if (g_valVerify) {
+        int32_t mine = 0;
+        g_tolWithModifier(country, &mine, view, religion);
+        int32_t* r = g_tolOrig(country, out, province, religion);
+        inc(Checked);
+        inc(TolView);   // compared through the view
+        if (*out != mine && g_mismatch.fetch_add(1) < 16)
+            logf("modifiers_fast: GetTolerance DIFFERS (the game's %d, ours %d)", *out, mine);
+        return r;
+    }
+    inc(TolView);
+    return g_tolWithModifier(country, out, view, religion);
+}
+
 // --- Report: a line per game month with verify or measure on ---------------------------------------------------------
 
 int32_t g_lastMonth = -1;
@@ -352,7 +520,15 @@ void onDayEnd(int64_t) {
     logf("modifiers_fast %04d-%02d: operator+= ours %llu (grown %llu), the game's %llu | GetModifiers ours %llu, the "
          "game's %llu%s",
          y.year, y.month, v[AddFast], v[AddGrow], v[AddGame], v[GetFast], v[GetGame], "");
-    if (g_verify)
+    if (g_valOn)
+        logf("modifiers_fast %04d-%02d: GetValue by index %llu, scanned %llu (%.1f pairs each), the game's %llu",
+             y.year, y.month, v[ValIndex], v[ValScan], v[ValScan] ? double(v[ValScanLen]) / double(v[ValScan]) : 0.0,
+             v[ValGame]);
+    if (g_tolOn)
+        logf("modifiers_fast %04d-%02d: GetTolerance without the copy %llu, the game's: a value object set %llu, no "
+             "province %llu",
+             y.year, y.month, v[TolView], v[TolGame], v[TolNoProvince]);
+    if (g_verify || g_valVerify)
         logf("modifiers_fast verify: %llu checked this month, %llu differences in all", v[Checked], g_mismatch.load());
 }
 
@@ -365,17 +541,57 @@ bool hasAvx2() {
     return (r[1] & (1 << 5)) != 0;
 }
 
+bool g_dayHooked = false;
+void hookDayEnd() {
+    if (g_report && !g_dayHooked) {
+        g_dayHooked = true;
+        tick::onDayEnd(&onDayEnd);
+    }
+}
+
 } // namespace
+
+static bool installGetValue(bool verify, bool report) {
+    if (!addr::ModifierDefs_pData) {
+        logf("modifiers_fast: GetValue stays the game's on this build (its address is GOG only)");
+        return true;
+    }
+    g_valVerify = verify;
+    g_report = g_report || report || verify;
+    g_avx2 = hasAvx2();
+    g_defs = static_cast<const uint8_t* const*>(game::rva(addr::ModifierDefs_pData));
+    g_valOn = hook(addr::Modifier_GetValue, &hkGetValue, &g_valOrig, "CModifier::GetValue");
+    logf("modifiers_fast: GetValue %s", g_avx2 ? "AVX2" : "SSE2");
+    if (addr::Country_GetToleranceInProvince && addr::Country_GetToleranceWithModifier) {
+        g_tolWithModifier = reinterpret_cast<TolModifierFn>(game::rva(addr::Country_GetToleranceWithModifier));
+        g_tolOn = hook(addr::Country_GetToleranceInProvince, &hkGetTolerance, &g_tolOrig,
+                       "CCountry::GetTolerance(CProvince*)");
+    }
+    hookDayEnd();
+    return g_valOn && g_tolOn;
+}
+
+void reportModifierDefs() {
+    if (!g_defs || !*g_defs) return;
+    for (int32_t t : {addr::kModTolHeretic, addr::kModTolHeathen}) {
+        void* obj = *reinterpret_cast<void* const*>(*g_defs + static_cast<uint64_t>(t) * addr::kModDefSize +
+                                                    addr::ModDef_pValueObject);
+        const uint64_t vt = obj ? *static_cast<const uint64_t*>(obj) : 0;
+        logf("modifiers_fast: modifier type 0x%X: value object %p, vtable 0x%llX (absolute)", t, obj,
+             static_cast<unsigned long long>(vt ? vt - game::base() + addr::kImageBase : 0));
+    }
+}
 
 bool installModifiersFast(bool verify, bool report) {
     g_verify = verify;
-    g_report = report || verify;
+    g_report = g_report || report || verify;
     g_avx2 = hasAvx2();
     g_newArr = reinterpret_cast<NewArrFn>(game::rva(addr::Operator_NewArray));
     logf("modifiers_fast: %s", g_avx2 ? "AVX2" : "SSE2");
     bool ok = hook(addr::Modifier_AddAssign, &hkAddAssign, &g_addOrig, "CModifier::operator+=");
     ok &= hook(addr::CountryCachedData_GetModifiers, &hkGetModifiers, &g_getOrig, "CCountryCachedData::GetModifiers");
-    if (g_report) tick::onDayEnd(&onDayEnd);
+    ok &= installGetValue(verify, report);
+    hookDayEnd();
     return ok;
 }
 

@@ -7,7 +7,7 @@ namespace perf::tick {
 
 bool install();
 bool inDay();                                 // this thread is inside HandleDailyTick
-// After each outermost HandleDailyTick (up to 4 subscribers, from the init thread); the day is timed only when one is set.
+// After each outermost HandleDailyTick (up to 8 subscribers, from the init thread); the day is timed only when one is set.
 void onDayEnd(void (*f)(int64_t dayQpcTicks));
 
 } // namespace perf::tick

@@ -13,7 +13,7 @@ offsets: Ghidra with the game's own `eu4.pdb`, checked in the assembly where it 
 Every patch that changes what the game computes stands aside while a save loads and in multiplayer
 (`game::keepVanilla()`), except `tradition_refresh` (see the README: single player only).
 
-## `tradition_refresh` (+19%, off by default)
+## `tradition_refresh` (+19%)
 
 **The game.** `SetArmyTradition` / `SetNavyTradition` raise the country's "needs refresh" flag on any change, and the
 next `DailyUpdateSerial` of that country rebuilds everything derived: knowledge of other countries, modifiers, casus
@@ -27,7 +27,7 @@ If the game runs `CalculateModifier` for it anyway (the monthly update does righ
 dropped; otherwise the patch runs `CalculateModifier` at the start of the country's next daily update — where the
 game's refresh would have run. Changes between days (player commands, events) take the game's own path.
 
-**Why it is off by default.** Nothing but the modifiers reads the tradition — but because tradition decays every month
+**What it changes.** Nothing but the modifiers reads the tradition — but because tradition decays every month
 for almost every country, that decay was also an incidental *monthly full refresh* of every country, and some data is
 refreshed only there. Without it these update when something else refreshes the country (a province changes hands,
 autonomy changes, a building, an event, a diplomatic action) — often for active countries, months apart for quiet ones:
@@ -41,14 +41,15 @@ autonomy changes, a building, an event, a diplomatic action) — often for activ
   itself: rulers and dynasties, government, country modifiers, hegemony and the like. The player's own cache is
   rebuilt monthly anyway.
 
-Power projection, casus belli and the modifiers are unaffected: they have their own monthly updates. Turn it on with
-`tradition_refresh=1` if you prefer the speed.
+Power projection, casus belli and the modifiers are unaffected: they have their own monthly updates. On by default since
+1.0.5 (it was off in 1.0.0–1.0.4); `tradition_refresh=0` brings the game's monthly refresh back.
 
 ## `speed5_frame_interval` (+10%)
 
 Inside a day `RenderFrameIfNeeded` draws an extra frame whenever more than `gGameSpeedRenderInterval[speed]` seconds
 passed since the last; at speed 5 that is 0.05 s, so the long monthly tick stopped for a frame every 0.05 s. The patch
-sets that one value in the table to 0.25 s. The table is read only there.
+sets that one value in the table to `speed5_frame_interval` seconds (0.5 by default since 1.0.5; 0.25 before). The table
+is read only there.
 
 ## `days_per_frame` (+15% with `3`; default `1` since 1.0.4)
 
@@ -143,7 +144,7 @@ Measured (i5-9400F): GOG vanilla 26.3 s, with `startup` and `heap` 12.6–13.1 s
 18.4–18.9 s); Steam vanilla 33.4 s, with `startup` 17.7–18.3 s (from process start, `heap=game`). The GOG build
 without the GOG Galaxy client also waits ~15 s for a Galaxy sign-in before its first log line; not changed.
 
-## `modifiers_fast` (not timed yet)
+## `modifiers_fast` (1.0.4 as a whole: +8%)
 
 A modifier (`CModifier`) is a list of (type, value) pairs. A *dense* one keeps type t in slot t for every t below
 0x286 (~650 slots; an empty slot holds 0x286, `_MODIFIER_NONE_`), a *sparse* one only the pairs it has. The country's
@@ -166,11 +167,86 @@ looks up a TBB thread-local ("which country's modifiers is this thread calculati
 modifiers are being calculated at all. When they are not, the answer is the same whatever the lookup says, so the patch
 checks that first (~0.75% of the main thread was the lookup).
 
+Measured (i5-9400F, observer 1444–1448, `days_per_frame=1`): 1.0.3 14.8 days/s, 1.0.4 16.0 (+8%; day 51.5 → 46.8
+ms: country loop 17.6 → 16.2, AI 12.4 → 10.2, monthly tick 403 → 383 ms/month), faster in each of the four years.
+Observer games differ by about ±5%, and AI time differs most between games, so the share of `modifiers_fast` in that is
+an estimate; the country loop and the monthly tick, where it works, are lower every year.
+
+Added in 1.0.5 (ideas from [Bellows](https://github.com/happy-dwarf-team/bellows), MIT; the code here is EU4Perf's own):
+
+- **`CModifier::GetValue`** scans a sparse modifier 8 (type, value) pairs a step with AVX2 (SSE2 without it) instead of
+  one at a time; the same first match. Most reads go through the game's own index, so in 1444 this is ~0.1 ms a day; it
+  grows with longer modifier lists.
+- **A province's tolerance** (`CCountry::GetTolerance…`, called for every own province from the daily knowledge pass)
+  copied the province's whole modifier list, with allocations, to read one value; it is read in place.
+- **Army path searches.** The AI's daily target search, path search and listing of a unit's moves ask, for every
+  province they consider, whether forts block the army (it builds the army's modifier list for one flag), its movement
+  speed modifier and `CArmy::HaveAccess`. Within one search these do not change, so each is worked out once per unit
+  (access once per province): in a 1444–1450 test with wars, 94%, 76% and 73% of these calls were answered from the
+  search's memory, with no difference in 54 million compared answers.
+- **The trade-node "downstream" test** (`CTradeNode::FindNodeDownStream`, AI merchants and colonisation, the best trade
+  capital) walked the trade graph depth first without remembering visited nodes, so a node reachable along several
+  paths was walked once per path (~1500 recursive calls per call in 1444). It walks each node once: the same answer
+  (a node whose walk ended holds neither the target nor a way to it), 11–18 µs → 0.9 µs a call, ~0.6 ms of CPU a day.
+
 With `tick_verify=1` (not written to the ini; add it by hand) every call also runs the game's code and compares the
-results; that check has not yet been run through a whole game (1.0.4 is a pre-release), the patch was played with
-in the campaigns listed in the README. The idea of a faster `operator+=` for dense modifiers comes from
+results: no difference in observer games of 2–5 years. The idea of a faster `operator+=` for dense modifiers comes from
 [EU4 Performance Accelerator](https://github.com/nsYW/EU4-Perf-Accelerator) by [nsYW](https://github.com/nsYW); the
 code here is EU4Perf's own.
+
+## `knowledge_index` (−1.8 ms per game day; 1.0.5)
+
+**The game.** `CCountry::RefreshKnowledge` runs for a country whenever its "needs refresh" flag is up (wars, owner
+changes, the monthly tick; ~16 times a game day in 1444). For every other living country (~660) it runs a pair body
+(about twenty checks) and walks **all of that country's provinces** to set four bits of the relation row: does the other
+country own provinces of my culture group, my cores, my claims, and provinces I could claim as colonies. 99% of these
+pairs change nothing.
+
+**The patch** is the code of [Bellows](https://github.com/happy-dwarf-team/bellows)' `knowledge_index` module (MIT,
+`third_party/bellows/`, adapted): the four bits come from indexes (the country's own core and claim lists, checked
+against the provinces; a list of provinces per culture group; the neighbours of the country's and its subjects'
+provinces), kept up to date by hooks on the functions that change their inputs (owner, culture, tag changes, a game
+start or load); a pair body whose branches are all shut is not run, only what it does in that case. A country the
+indexes cannot answer for goes to the game. Measured on the i5: the pass 0.258 → 0.147 ms, −1.8 ms per game day; with
+`tick_verify=1` no difference in 15.8 million pairs.
+
+## `parfor_pool` (−1.6 ms per game day; 1.0.5)
+
+**The game.** Every parallel loop (`ParallelFor` over countries, provinces, decisions, the AI) starts the same way:
+it allocates the loop's shared data, and for each of the machine's threads − 1 — whatever the number of items — a task
+with its own heap objects, a lock of the task queue and a signal; then the tasks and the calling thread take one index
+at a time from one atomic counter, and the caller spins until the last item ends. For small loops (a few thousand items
+of a fraction of a microsecond) that costs as much as the work.
+
+**The patch** runs the loops of the day's main thread (only those of the template's usual kind: no end callback, the
+caller helps) on EU4Perf's own worker threads (the CPUs − 1): no allocation per loop, indices taken in chunks sized by
+the measured cost of that call site (~3 µs of work a claim), a loop cheaper than waking the workers runs on the caller.
+The caller returns when every item has finished. **Every item runs exactly once**, with the game's function, index and
+abort flag, inside the game's "no random numbers here" guard; which thread runs which item already depends on the
+machine in the game. Measured on the i5 (A/B by game day in one game): the loop over provinces 412 → 182 µs, the
+opinion cache 177 → 146 µs, in all −1.6 ms per game day; with `tick_verify=1` every item ran exactly once. Idea and
+claim protocol: [Bellows](https://github.com/happy-dwarf-team/bellows)' `parfor_pool`.
+
+## `trade_range_cache` (late game; 1.0.5)
+
+`CCountry::IsInTradeRange(country, province, threshold)` answers yes at once for the capital's area, otherwise walks
+the provinces of the country and of the countries it is linked with, measuring each one's distance to the province.
+In a late game this is a large share of the main thread ([Bellows](https://github.com/happy-dwarf-team/bellows) measured
+17–25% in 1720); in 1444 it is small. The patch remembers the yes/no per (country, province, threshold) and asks the
+game again when the country's number of provinces changes, a save is loaded, or 30 game days have passed. **A small
+departure:** a change of range without a change of provinces (a range modifier, a new subject) can reach the answer up
+to 30 days late — in a 5-year test 94% of the answers came from memory and 17 of 2.1 million were stale.
+`trade_range_cache=0` turns it off. Not in multiplayer.
+
+## `pops_pacing` (1.0.5)
+
+The main loop pumps Paradox's online services (`pops_api.dll`: account, friends and chat, news, telemetry) twice a
+frame. While the library has a connection up, each pump ends in a 1 ms wait for its sockets (`select`, or `Sleep(1)`
+with none), and at speed 5 a frame follows every game day. The patch replaces `eu4.exe`'s import of
+`POPS_RunCallbacks` and skips a call while the game runs at speed 5 in single player and that context was pumped less
+than 0.5 s ago; menus, pauses, slower speeds and multiplayer keep the game's rate. Online callbacks can come up to 0.5 s
+later. Measured: without a Paradox account connection the pump does not wait at all (nothing to gain); with one,
+Bellows measured a few percent of a year. Rule: [Bellows](https://github.com/happy-dwarf-team/bellows)' `pops_pacing`.
 
 ## `saves` (autosave stutter: 0.97 → 0.46 s)
 
@@ -190,6 +266,11 @@ serialises its state into memory (~40 MB, binary), compresses it into a zip in m
   same 6 bytes per number in one go: serialising ~590 → ~363 ms. Same bytes.
 - **Loading: decompression by libdeflate** (the 40 MB gamestate: 124 → 30 ms). Same bytes.
 
+- **No sleep at the end (1.0.5).** While the main thread saves, loads, rebuilds its caches or makes a random New World, a
+  helper thread keeps the loading screen alive and sleeps 50 ms between updates; when the work is done the main thread
+  waits for it to finish — the rest of its sleep, 25 ms on average. The patch wakes it instead: those waits took
+  0.2 ms. Idea: [Bellows](https://github.com/happy-dwarf-team/bellows)' `save_wake`.
+
 With `saves_verify=1` (not written to the ini; add it by hand) the game writes and reads saves itself and every part
 is also run and compared with it; on GOG there were no differences. `saves=0` brings back the game's own saving.
 
@@ -202,8 +283,9 @@ is also run and compared with it; on GOG there were no differences. `saves=0` br
 
 ## Finding the game's code: signatures
 
-The patches need 93 values from `eu4.exe`: functions to hook or call, the return addresses by which a hook recognises
-its caller, a few globals (the game state pointer, the frame-interval table, string literals), and two field offsets.
+The patches need 119 values from `eu4.exe`: functions to hook or call, the return addresses by which a hook recognises
+its caller, a few places inside functions (for `knowledge_index`), a few globals (the game state pointer, the
+frame-interval table, string literals), and two field offsets.
 The stores do not ship one binary: the GOG `eu4.exe` 1.37.5 is built from a later fix branch than the Steam one, and
 store-specific code makes a few functions differ — `CApplication::UpdateOneFrame` starts with an extra call on Steam,
 and the idler classes have extra fields there, so `_pGameSpeed` and the application pointer sit at 0x418/0x330 instead

@@ -64,9 +64,9 @@ Mode readMode() {
     lstrcpynA(ini + cut, "EU4Perf.ini", MAX_PATH - static_cast<int>(cut));
     char v[32] = {};
     GetPrivateProfileStringA("patches", "heap", "", v, sizeof v, ini);
-    if (!v[0]) {
-        WritePrivateProfileStringA("patches", "heap", kModeNames[kGame], ini);
-        return kGame;
+    if (!v[0]) {   // the default since 1.0.5: without the large-page right it runs as mimalloc (largePagesAvailable)
+        WritePrivateProfileStringA("patches", "heap", kModeNames[kMimallocLarge], ini);
+        return kMimallocLarge;
     }
     for (int m = kGame; m <= kMimallocLarge; ++m)
         if (lstrcmpiA(v, kModeNames[m]) == 0) return static_cast<Mode>(m);
@@ -182,25 +182,6 @@ RtlSizeFn g_size = nullptr;
 SIZE_T NTAPI hkSize(PVOID heap, ULONG flags, const void* p) {
     if (p && mi_is_in_heap_region(p)) return mi_usable_size(p);
     return g_size(heap, flags, p);
-}
-
-// eu4.exe's import slot for KERNEL32!name, or null.
-void** importSlot(const char* dll, const char* name) {
-    auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
-    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-    const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    for (auto* d = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); d->Name; ++d) {
-        if (lstrcmpiA(reinterpret_cast<const char*>(base + d->Name), dll) != 0) continue;
-        auto* names = reinterpret_cast<const IMAGE_THUNK_DATA64*>(base + d->OriginalFirstThunk);
-        auto* slots = reinterpret_cast<void**>(base + d->FirstThunk);
-        for (size_t i = 0; names[i].u1.AddressOfData; ++i) {
-            if (IMAGE_SNAP_BY_ORDINAL64(names[i].u1.Ordinal)) continue;
-            const auto* byName = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + names[i].u1.AddressOfData);
-            if (std::strcmp(reinterpret_cast<const char*>(byName->Name), name) == 0) return &slots[i];
-        }
-    }
-    return nullptr;
 }
 
 // SeLockMemoryPrivilege in this process's token: absent, present but disabled, or enabled (mimalloc enables it when

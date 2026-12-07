@@ -38,8 +38,8 @@ std::string readHidden(const std::string& ini, const char* key, const char* defa
 Config loadConfig() {
     const std::string ini = iniPath();
     Config c;
-    c.traditionRefresh = std::atoi(read(ini, "tradition_refresh", "0").c_str()) != 0;
-    c.speed5FrameInterval = static_cast<float>(std::atof(read(ini, "speed5_frame_interval", "0.25").c_str()));
+    c.traditionRefresh = std::atoi(read(ini, "tradition_refresh", "1").c_str()) != 0;
+    c.speed5FrameInterval = static_cast<float>(std::atof(read(ini, "speed5_frame_interval", "0.5").c_str()));
     c.daysPerFrame = std::clamp(std::atoi(read(ini, "days_per_frame", "1").c_str()), 1, 10);
     c.diplomacyChangeMonthly = std::atoi(read(ini, "diplomacy_change_monthly", "1").c_str()) != 0;
     c.estatesMonthlyValidity = std::atoi(read(ini, "estates_monthly_validity", "1").c_str()) != 0;
@@ -53,7 +53,10 @@ Config loadConfig() {
     c.saveTiming = c.measure || std::atoi(readHidden(ini, "save_timing", "0").c_str()) != 0;
     c.modifiersFast = std::atoi(read(ini, "modifiers_fast", "1").c_str()) != 0;
     c.tickVerify = std::atoi(readHidden(ini, "tick_verify", "0").c_str()) != 0;
-    c.tickCounters = std::atoi(readHidden(ini, "tick_counters", "0").c_str()) != 0;
+    c.knowledgeIndex = std::atoi(read(ini, "knowledge_index", "1").c_str()) != 0;
+    c.tradeRangeCache = std::atoi(read(ini, "trade_range_cache", "1").c_str()) != 0;
+    c.popsPacing = std::atoi(read(ini, "pops_pacing", "1").c_str()) != 0;
+    c.parforPool = std::atoi(read(ini, "parfor_pool", "1").c_str()) != 0;
     return c;
 }
 

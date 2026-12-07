@@ -8,10 +8,10 @@
 #include "Game.h"
 #include "Hook.h"
 #include "Log.h"
+#include "MidHook.h"
 #include "Tick.h"
 #include "measure/Measure.h"
 #include "measure/SaveTiming.h"
-#include "measure/TickCounters.h"
 #include "patches/Patches.h"
 
 namespace {
@@ -79,17 +79,29 @@ DWORD WINAPI initThread(LPVOID) {
     if (cfg.saves) {
         ok &= patches::installSaveZip(cfg.savesVerify);
         ok &= patches::installSaveWriter(cfg.savesVerify);
+        ok &= patches::installSaveWake(cfg.saveTiming);
     }
     logf("patch modifiers_fast: %s%s", cfg.modifiersFast ? "on" : "off", cfg.modifiersFast && cfg.tickVerify ? " (verify)" : "");
-    if (cfg.modifiersFast) ok &= patches::installModifiersFast(cfg.tickVerify, cfg.measure || cfg.tickCounters);
+    if (cfg.modifiersFast) {
+        ok &= patches::installModifiersFast(cfg.tickVerify, cfg.measure);
+        ok &= patches::installArmySearchMemo(cfg.tickVerify, cfg.measure);
+        ok &= patches::installTradeDownstream(cfg.tickVerify, cfg.measure);
+    }
     logf("measure: %s", cfg.measure ? "on (EU4Perf.csv, a line per game month)" : "off");
     if (cfg.measure) ok &= measure::install();
     logf("save_timing: %s", cfg.saveTiming ? "on (a line per save and save load)" : "off");
     if (cfg.saveTiming) ok &= measure::installSaveTiming(cfg.saves);
-    if (cfg.tickCounters) {
-        logf("tick_counters: on (a block of lines per game month; diagnostics, slower)");
-        ok &= measure::installTickCounters(cfg.modifiersFast);
-    }
+    logf("patch trade_range_cache: %s%s", cfg.tradeRangeCache ? "on" : "off",
+         cfg.tradeRangeCache && cfg.tickVerify ? " (verify)" : "");
+    if (cfg.tradeRangeCache) ok &= patches::installTradeRangeCache(cfg.tickVerify, cfg.measure);
+    logf("patch knowledge_index: %s%s", cfg.knowledgeIndex ? "on" : "off", cfg.knowledgeIndex && cfg.tickVerify ? " (verify)" : "");
+    if (cfg.knowledgeIndex)
+        ok &= patches::installKnowledgeIndex(cfg.tickVerify, cfg.measure);
+    logf("patch parfor_pool: %s%s", cfg.parforPool ? "on" : "off", cfg.parforPool && cfg.tickVerify ? " (verify)" : "");
+    if (cfg.parforPool)
+        ok &= patches::installParforPool(cfg.tickVerify, cfg.measure);
+    logf("patch pops_pacing: %s%s", cfg.popsPacing ? "on" : "off", cfg.popsPacing && cfg.tickVerify ? " (verify)" : "");
+    if (cfg.popsPacing) ok &= patches::installPopsPacing(cfg.tickVerify, cfg.measure);
     logf("EU4Perf: eu4.exe base %p, %s", reinterpret_cast<void*>(game::base()), ok ? "installed" : "SOME HOOKS FAILED");
     return 0;
 }

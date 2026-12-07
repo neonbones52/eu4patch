@@ -1,6 +1,6 @@
 #pragma once
-// CCountry::DailyUpdateSerial, CCountry::MonthlyUpdateSerial and CCountry::CalculateModifier are wanted by several
-// modules (tradition, dead tags, prefetch, the tick counters), and MinHook hooks a function once: this module owns
+// CCountry::DailyUpdateSerial, CCountry::MonthlyUpdateSerial, CCountry::CalculateModifier and CCountry::RefreshKnowledge
+// are wanted by several modules (tradition, dead tags, prefetch, the tick counters, knowledge_index), and MinHook hooks a function once: this module owns
 // these hooks and calls the subscribers around the game's function, in the order they subscribed. Each hook goes in
 // when its first subscriber does.
 #include <cstdint>
@@ -18,6 +18,12 @@ bool onMonthly(MonthlyFn f);
 using CalcBeforeFn = void (*)(void* country, const char* fileline);
 using CalcAfterFn = void (*)(void* country);
 bool onCalculateModifier(CalcBeforeFn before, CalcAfterFn after);
+
+// RefreshKnowledge(country, fileline): `before` runs before the game's function in the order of subscription, `after`
+// (may be null) after it in the reverse order.
+using RefreshBeforeFn = void (*)(void* country, const char* fileline);
+using RefreshAfterFn = void (*)(void* country);
+bool onRefreshKnowledge(RefreshBeforeFn before, RefreshAfterFn after);
 
 // This thread is inside a CCountry::DailyUpdateSerial / MonthlyUpdateSerial hooked here (0 when the hook is not in):
 // the depth, for telling where a call comes from without return addresses.

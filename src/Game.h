@@ -184,36 +184,19 @@ inline constexpr uint32_t Writer_bBinary = 0x18;
 inline constexpr uint32_t kWriterSize = 0x20;
 inline constexpr uint32_t FileVt_Length = 0x88;   // CFile vtable: int (this), the file's length (A: WriteDeflateCompressed)
 
-// Tick (docs/tick.md): measure/TickCounters.cpp and patches/Modifiers.cpp. B: decompilation of the GOG build; the
+// Tick (docs/tick.md): patches/Modifiers.cpp and knowledge_index. B: decompilation of the GOG build; the
 // Steam functions are the same instruction for instruction (checked 2026-12-06).
 inline uint64_t Country_RefreshKnowledge = 0;         // void (this, const char* fileline): rebuilds what the country
                                                       // knows (neighbours, allies, spy networks, ...)
-inline uint64_t Country_UpdateOpinionCacheAll = 0;    // void (this, bool): ParallelFor over all countries,
-                                                      // _OpinionCache[i] = CalculateOpinionValue(this, i)
 inline uint64_t Country_UpdateOpinionCachePair = 0;   // void (this, CCountryTag by value, bool): one entry
-inline uint64_t CB_UpdateIfNeeded = 0;      // bool CCountryCasusBellis::UpdateCasusBellisIfNeeded(this, fileline)
-inline uint64_t CB_Update = 0;              // void UpdateCasusBellis(this, bool withCache, fileline): two
-                                            // CRandom::GetIntegerForMacro, then GainLostCache(this, r1, r2) if withCache
-inline uint64_t CB_UpdateGainLostCache = 0; // void (this, int seed1, int seed2)
-inline uint64_t CB_UpdateGainedCache = 0;   // anonymous UpdateGainedCasusBellisCache(CArray<CArray<CCountryTag>>* gained,
-                                            // CCountry*, CEventScope*, CEventScope*, CGameState*, SCBCheckedCache*)
-inline uint64_t AndTrigger_Evaluate = 0;    // bool CAndTrigger::Evaluate(this, CEventScope*)
 inline uint64_t Modifier_AddAssign = 0;     // CModifier& CModifier::operator+=(this, const CModifier&) (A)
 inline uint64_t Modifier_GetValue = 0;      // int* CModifier::GetValue(this, int* out, ModifierType) (A)
 inline uint64_t Operator_NewArray = 0;      // void* operator new[](size_t), the game's (A: operator+= grows with it)
 inline uint64_t CountryCachedData_GetModifiers = 0;   // CCountryModifiers* (this): tbb ETS lookup, then
                                                       // _Modifiers unless it is being calculated elsewhere (A)
-inline uint64_t CountryCachedData_CalculateModifiers = 0;   // void (this)
-inline uint64_t Country_CalcScoreForDiplomacy = 0;    // CFixedPoint (this, CString*) (CalculateRanks -> SetScore)
-inline uint64_t Unit_GetTotalNumOfCannons = 0;        // int (this)
-// CCountry fields (B: Ghidra layout; the Steam CCountry is the same, CLAUDE.md)
-inline constexpr uint32_t C_OpinionCache = 0x2380;        // CArray<short> (std::vector: first, last, end)
-inline constexpr uint32_t C_CasusBellis = 0x23C8;         // CCountryCasusBellis*
-inline constexpr uint32_t C_bUpdateOpinionCache = 0x2889; // bool
-inline constexpr uint32_t C_CachedData = 0x28C0;          // CCountryCachedData: _pParent +0, _Modifiers +8 (28152 B)
+inline uint64_t CountryDataBase_pInstance = 0;        // CCountryDataBase* (A: found in UpdateTrust's first load)
 inline constexpr uint32_t CCD_Modifiers = 0x8;            // CCountryModifiers: EState _State +0 (1 = CALCULATING, A),
                                                           // CModifier Modifier +8 (the country's total)
-inline constexpr uint32_t CM_Total = 0x8;                 // CCountryModifiers::Modifier
 // CModifier (192 B, A: operator+= / GetValue / AddValue): bool _bDense +0x10; CArray<const CModifier*> _Added +0x38
 // (first, last +0x40, end +0x48); _Elements (CPdxHybridArray<SModifierElement {int id; int value;}, 8, int>) +0x50:
 // data +0x58, capacity +0x60, size +0x64. A dense modifier keeps the element of type t at index t for t < 0x286.
@@ -224,10 +207,67 @@ inline constexpr uint32_t Mod_pData = 0x58;
 inline constexpr uint32_t Mod_nCapacity = 0x60;
 inline constexpr uint32_t Mod_nSize = 0x64;
 inline constexpr int32_t kModNone = 0x286;                // _MODIFIER_NONE_: skipped by operator+=
-// CCountryCasusBellis: bool _bCasusBellisNeedRefresh +0x18, CArray<CArray<CCountryTag>> _GainedCasusBellisCache +0x20
-// and _LostCasusBellisCache +0x38, one list per CB type, emptied by UpdateCasusBellis after it applies them.
-inline constexpr uint32_t CB_Gained = 0x20;
-inline constexpr uint32_t CB_Lost = 0x38;
+
+// knowledge_index (third_party/bellows/src/modules/knowledge_index.cpp, docs/tick.md «knowledge_index»), GOG only
+// (SigTable.inc: 0 on other builds). A: the bytes are the ones Bellows pinned by SHA-256 in its symbols.toml; names
+// from the pdb.
+inline uint64_t Country_CalculateIsFriend = 0;   // bool (this, CCountry* other, CCountryTag by value, CString*)
+inline uint64_t Country_GetTopOverlord = 0;      // CCountryTag* (this, CCountryTag* result, bool): hidden result (A)
+inline uint64_t Province_IsOverseas = 0;         // bool (this, CProvince* other, bool)
+inline uint64_t Province_IsAdjacentToEmpireProvince = 0;   // bool (this, CCountryTag by value)
+inline uint64_t Papacy_AccessInstanceData = 0;   // CPapacyInstanceData* (CPapacy*)
+inline uint64_t Province_SetCulture = 0;         // void (this, CCulture*, bool, bool)
+inline uint64_t Province_SetOwner = 0;           // void (this, SSetOwnerParameters*)
+inline uint64_t GameState_ChangeTags = 0;        // void (CGameState*, CCountryTag*, CCountryTag*)
+inline uint64_t InGameIdler_InitGameData = 0;    // void (CInGameIdler*): after every load and for a new game
+// Instructions inside RefreshKnowledge (A: docs/tick.md): the loop's head, a pair's body, the walk over C's provinces,
+// the walk's end (writes the row's +0x45 from r15b, cl, r8b, r9b), after the loop.
+inline uint64_t RK_LoopHead = 0, RK_Pair = 0, RK_Walk = 0, RK_WalkEnd = 0, RK_PairsDone = 0;
+inline uint64_t RebelIndex = 0, PirateIndex = 0, NativesIndex = 0;   // int: country indexes the loop's filter skips
+inline uint64_t Map_pInstance = 0;               // CMap*
+// modifiers_fast, its GetValue part (patches/Modifiers.cpp), GOG only. CModifier::GetValue (A: 0x1408E5E00) ends with
+// obj = *(defs + id * 96 + 0x40); obj ? obj->vtable[1](obj, out, this, &value) : *out = value.
+inline uint64_t ModifierDefs_pData = 0;          // the address of the definitions table pointer
+inline constexpr uint32_t kModDefSize = 96, ModDef_pValueObject = 0x40;
+// CCountry::GetTolerance(this, out, CProvince*, CReligion*) (A: 0x1402FFC10) copies the province's modifier
+// (province + 0x998) into a sparse CModifier on its stack (without the 0x286 placeholders, with its string, the vector of
+// sources and their reference counts) and calls GetTolerance(this, out, CModifier* copy, CReligion*) (A: 0x140300360),
+// which hands the copy only to GetToleranceOfGroup (A: 0x1403006D0): it reads +0x10 (dense), +0x58 (pairs), +0x64
+// (count) for the first pair of type 0x266 (heretic) or 0x267 (heathen), and gives the copy to that type's value object.
+inline uint64_t Country_GetToleranceInProvince = 0, Country_GetToleranceWithModifier = 0;
+inline constexpr uint32_t P_Modifier = 0x998;
+inline constexpr int32_t kModTolHeretic = 0x266, kModTolHeathen = 0x267;
+// Army searches (patches/ArmySearch.cpp), GOG only, A: their assembly. GetAnyModifierBoolean(unit, type, bool, CString*)
+// ORs the type from the leader, the unit's own modifier, its regiments (a modifier built for the call) and the country's
+// cached modifiers, through a callback each sub-unit; its CString* is stored and never read. GetAnyModifierValue(unit,
+// out, type, bool, CString* tooltip) sums the same (GetLeaderModifierValue sets *out first) and appends to the tooltip
+// when one is given. Both only read.
+inline uint64_t Unit_GetAnyModifierBoolean = 0, Unit_GetAnyModifierValue = 0;
+inline uint64_t ArmyTargetSearch_FindNextTarget = 0, PathFind_Find = 0, NeighborFinder_FindValidNeighbors = 0;
+// CArmy::HaveAccess(this, province, bool log, bool, bool, CCountryTag, CString* tooltip, bool, CCountryFlagCache<char>*)
+// (B: decompilation; 0x1401A22B0): the province's owner IsPrimitive (all DLCs, religion, reforms), land/sea and a
+// loadable navy, impassable, terra incognita, exile; then CUnit::HaveAccess -> HasAccessOnBehalfOfCountry ->
+// CCountry::HaveAccess, whose country-pair part (HasConditionalAccess) the game itself keeps in the flag cache. Reads only
+// (the random log, when on, only writes log lines).
+inline uint64_t Army_HaveAccess = 0;
+// trade_range_cache (patches/TradeRange.cpp), GOG only: bool CCountry::IsInTradeRange(this, CProvince*, const CFixedPoint*
+// threshold) (A: 0x140351FA0; the CFixedPoint comes by address).
+inline uint64_t Country_IsInTradeRange = 0;
+// modifiers_fast, trade nodes (patches/TradeDownstream.cpp), GOG only: bool CTradeNode::FindNodeDownStream(unused,
+// CTradeNode* a, CTradeNode* b, CTradeManager*) (A: 0x140B5A570): b is a, or lies downstream of a (depth-first walk of
+// the outgoing links, no visited set).
+inline uint64_t TradeNode_FindNodeDownStream = 0;
+// parfor_pool (patches/ParforPool.cpp), GOG only. The game's parallel loops (ParallelFor3/5 and a few more): a local
+// CPdxWorkSet (behaviour +0x20, 2 = TryStealSpin; shared work data +0x10, null until Start), then
+// Start(this, int unused, int start, int count, std::function<void(int, CPdxAtomic32&)>* item,
+// std::function<void(bool)>* onEnd) (A: 0x1401798D0) and SpinTryStealWait(this) (A: 0x140179EC0).
+inline uint64_t WorkSet_Start = 0, WorkSet_SpinTryStealWait = 0;
+// saves, save_wake (patches/SaveWake.cpp), GOG only: bool UpdateFunc(void* functor) (A: 0x1405C3EF0), the loop body of
+// the helper thread that keeps the loading screen alive while the main thread saves, loads, rebuilds its cached data or
+// makes a random New World: calls slot 0x40 of [[functor] + 0x58] with 0, then Sleep(50), returns true.
+inline uint64_t LoadingScreen_UpdateFunc = 0;
+inline uint64_t Ret_WillFortsBlock_AnyModifierBoolean = 0;   // CUnit::WillFortsBlock asks (unit, 0xE0, false) per move
+inline uint64_t Ret_MovementSpeed_AnyModifierValue = 0;      // CArmy::GetMovementSpeedInternal asks (unit, 0xFB, false)
 
 } // namespace addr
 

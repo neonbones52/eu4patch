@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(EU4Perf VERSION 1.0.4 LANGUAGES CXX)
+project(EU4Perf VERSION 1.0.5 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +29,8 @@ add_library(eu4perf SHARED
     src/SigTable.inc
     src/Hook.h
     src/Hook.cpp
+    src/MidHook.h
+    src/MidHook.cpp
     src/Tick.h
     src/Tick.cpp
     src/CountryHooks.h
@@ -49,8 +51,16 @@ add_library(eu4perf SHARED
     src/patches/StartupTriggers.cpp
     src/patches/StartupMusic.cpp
     src/patches/SaveZip.cpp
+    src/patches/SaveWake.cpp
     src/patches/SaveWriter.cpp
     src/patches/Modifiers.cpp
+    src/patches/ArmySearch.cpp
+    src/patches/ParforPool.cpp
+    src/patches/PopsPacing.cpp
+    src/patches/TradeDownstream.cpp
+    src/patches/TradeRange.cpp
+    third_party/bellows/src/modules/knowledge_index_core.hpp
+    third_party/bellows/src/modules/knowledge_index.cpp
     third_party/nsyw/sdk/clausewitz_kit/src/physfs_vfs_cache.cpp
     third_party/nsyw/sdk/clausewitz_kit/src/metascript_expander.cpp
     src/measure/Counters.h
@@ -58,9 +68,8 @@ add_library(eu4perf SHARED
     src/measure/Measure.h
     src/measure/Measure.cpp
     src/measure/SaveTiming.h
-    src/measure/SaveTiming.cpp
-    src/measure/TickCounters.cpp)
-target_include_directories(eu4perf PRIVATE src third_party/nsyw)
+    src/measure/SaveTiming.cpp)
+target_include_directories(eu4perf PRIVATE src third_party/nsyw third_party/bellows/src)
 # EU4 Performance Accelerator's SDK files include each other by bare name (third_party/nsyw/README.md)
 target_include_directories(eu4perf PRIVATE third_party/nsyw/sdk/algo_core/src third_party/nsyw/sdk/engine_core/src
                            third_party/nsyw/sdk/clausewitz_kit/src)

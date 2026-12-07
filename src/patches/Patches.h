@@ -57,13 +57,45 @@ bool installSaveZip(bool verify);
 // saves, serialisation: short arrays and fixed-point values written without the round trip through text (the same
 // bytes).
 bool installSaveWriter(bool verify);
+// saves, save_wake (GOG only): the loading-screen helper of saves, loads and cached-data rebuilds is woken when the
+// main thread joins it, instead of finishing its 50 ms sleep; timing = a log line per such join.
+bool installSaveWake(bool timing);
 void takeSaveWriterStats(uint64_t& calls, uint64_t& elems, uint64_t& fixed, uint64_t& checked,
                          uint64_t& mismatch);   // since the last take
 
 // modifiers_fast: CModifier::operator+= (dense sources, big sparse destinations) and CCountryCachedData::GetModifiers
-// (no thread-local lookup when not calculating) with the game's result; verify = also run the game's and compare;
+// (no thread-local lookup when not calculating) and, on GOG, CModifier::GetValue (sparse lists scanned 8 pairs a
+// step) with the game's result; verify = also run the game's and compare;
 // report = a line per game month (docs/tick.md).
 bool installModifiersFast(bool verify, bool report);
+void reportModifierDefs();
+// modifiers_fast, army searches (patches/ArmySearch.cpp, GOG only): inside one AI target search, path search or listing
+// of a unit's moves, the army's zone-of-control flag and speed modifier are worked out once per unit, not per move.
+bool installArmySearchMemo(bool verify, bool report);
+// modifiers_fast, trade nodes (patches/TradeDownstream.cpp, GOG only): CTradeNode::FindNodeDownStream walks each node
+// once instead of once per path to it, the same answer.
+bool installTradeDownstream(bool verify, bool report);
+
+// trade_range_cache (GOG only; a small departure: an answer can be up to 30 game days late): CCountry::IsInTradeRange
+// kept per (country, province, threshold) until the country's province count changes or 30 days pass.
+bool installTradeRangeCache(bool verify, bool report);   // the value objects GetTolerance's view depends on, to the log (loading done)
+
+// knowledge_index (third_party/bellows/src/modules/knowledge_index.cpp, GOG only): CCountry::RefreshKnowledge's loop
+// over the living countries from indexes (the four bits of each relation row) and without the pair bodies that do
+// nothing; verify = the game runs everything and the differences are counted; report = a line per game month.
+// Returns true (and stays off) on a build without its addresses.
+bool installKnowledgeIndex(bool verify, bool report);
+
+// pops_pacing (a small departure: at speed 5 in single player Paradox's online callbacks come up to ~0.5 s later):
+// eu4.exe's import of POPS_RunCallbacks (pops_api.dll) leaves a call out while the game runs at speed 5 and that context
+// was pumped less than 500 ms ago (the library otherwise waits ~1 ms per call on the main thread). Any build: no game
+// address. verify = nothing left out, what would be is timed; report = lines per game month.
+bool installPopsPacing(bool verify, bool report);
+
+// parfor_pool (GOG only): the daily tick's parallel loops (CPdxWorkSet, behaviour TryStealSpin) run on EU4Perf's own
+// threads in chunks sized by measured item cost, or inline when cheap; the same items, each once. verify = each
+// index's runs counted; report = a line per game month.
+bool installParforPool(bool verify, bool report);
 
 // heap = game | mimalloc | mimalloc_large: the game's heap on mimalloc, optionally on large pages. Installed from
 // DllMain, before the game's CRT starts (the mode is read even earlier, in a TLS callback); reported once the log is open.

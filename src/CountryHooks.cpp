@@ -14,7 +14,9 @@ DailyFn g_daily[kMax] = {};
 MonthlyFn g_monthly[kMax] = {};
 CalcBeforeFn g_calcBefore[kMax] = {};
 CalcAfterFn g_calcAfter[kMax] = {};
-int g_nDaily = 0, g_nMonthly = 0, g_nCalc = 0;
+RefreshBeforeFn g_refreshBefore[kMax] = {};
+RefreshAfterFn g_refreshAfter[kMax] = {};
+int g_nDaily = 0, g_nMonthly = 0, g_nCalc = 0, g_nRefresh = 0;
 bool g_dailyIn = false, g_monthlyIn = false;
 thread_local int t_daily = 0, t_monthly = 0;
 
@@ -44,6 +46,14 @@ void hkCalc(void* country, const char* fileline, bool b) {
     g_calcOrig(country, fileline, b);
     for (int i = g_nCalc - 1; i >= 0; --i)
         if (g_calcAfter[i]) g_calcAfter[i](country);
+}
+
+void (*g_refreshOrig)(void*, const char*) = nullptr;
+void hkRefresh(void* country, const char* fileline) {
+    for (int i = 0; i < g_nRefresh; ++i) g_refreshBefore[i](country, fileline);
+    g_refreshOrig(country, fileline);
+    for (int i = g_nRefresh - 1; i >= 0; --i)
+        if (g_refreshAfter[i]) g_refreshAfter[i](country);
 }
 
 } // namespace
@@ -81,6 +91,17 @@ bool onCalculateModifier(CalcBeforeFn before, CalcAfterFn after) {
     g_calcAfter[g_nCalc] = after;
     if (g_nCalc++ > 0) return true;
     return hook(game::addr::Country_CalculateModifier, &hkCalc, &g_calcOrig, "CCountry::CalculateModifier");
+}
+
+bool onRefreshKnowledge(RefreshBeforeFn before, RefreshAfterFn after) {
+    if (g_nRefresh == kMax) {
+        logf("country::onRefreshKnowledge: too many subscribers");
+        return false;
+    }
+    g_refreshBefore[g_nRefresh] = before;
+    g_refreshAfter[g_nRefresh] = after;
+    if (g_nRefresh++ > 0) return true;
+    return hook(game::addr::Country_RefreshKnowledge, &hkRefresh, &g_refreshOrig, "CCountry::RefreshKnowledge");
 }
 
 int dailyDepth() { return t_daily; }

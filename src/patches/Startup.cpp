@@ -114,6 +114,7 @@ void onLoadingDone() {
     reportStartupMeta();
     reportStartupZip();
     reportStartupMusic();
+    reportModifierDefs();
 }
 
 bool installStartup() {

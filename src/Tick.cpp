@@ -9,7 +9,7 @@ namespace {
 
 // Re-entry guard: a day renders frames (RenderFrameIfNeeded), and a nested frame must not close the day.
 thread_local int t_depth = 0;
-constexpr int kMax = 4;
+constexpr int kMax = 8;
 void (*g_dayEnd[kMax])(int64_t) = {};
 int g_nDayEnd = 0;
 

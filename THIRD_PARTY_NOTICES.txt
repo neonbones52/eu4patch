@@ -35,6 +35,43 @@ Code from its thin layer (src/) is MIT-licensed:
 Ideas and hook points taken from it without its code: the start-up checksum deferral (src/patches/Startup.cpp).
 
 ================================================================================
+Bellows (https://github.com/happy-dwarf-team/bellows) by Happy Dwarf Team, MIT
+================================================================================
+Code from its src/modules (knowledge_index) is in third_party/bellows/ (third_party/bellows/README.md); files changed
+for EU4Perf say so at the top.
+Ideas taken from it without its code: CModifier::GetValue scanned 8 pairs a step (its modifier_value_scan) and
+CCountry::GetTolerance without the copy of the province's list (its province_modifier_view), src/patches/Modifiers.cpp;
+an army's modifiers kept for one search (its army_search_memo), src/patches/ArmySearch.cpp; trade range answers
+not walked again (its range_witness), src/patches/TradeRange.cpp; Paradox's online-service pump paced at the
+fastest speed (its pops_pacing, its rule), src/patches/PopsPacing.cpp; the trade-node downstream test walking each
+node once (its trade_downstream), src/patches/TradeDownstream.cpp; the daily tick's parallel loops on an own pool
+with chunks claimed by one compare-and-swap and sized by measured item cost (its parfor_pool, its protocol),
+src/patches/ParforPool.cpp; the loading-screen helper of saves and loads woken by the join instead of finishing
+its sleep (its save_wake), src/patches/SaveWake.cpp.
+
+  MIT License
+
+  Copyright (c) 2026 Happy Dwarf Team
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+================================================================================
 MinHook (https://github.com/TsudaKageyu/minhook), BSD 2-Clause
 ================================================================================
 MinHook - The Minimalistic API Hooking Library for x64/x86

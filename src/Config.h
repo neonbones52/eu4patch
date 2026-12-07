@@ -5,8 +5,9 @@
 namespace perf {
 
 struct Config {
-    bool traditionRefresh = false;     // patches/Tradition.cpp; off by default: changes how often some caches refresh
-    float speed5FrameInterval = 0.25f; // patches/FrameInterval.cpp; 0 = the game's 0.05 s
+    bool traditionRefresh = true;      // patches/Tradition.cpp; on by default since 1.0.5 (the user's decision): changes
+                                       // how often some caches refresh
+    float speed5FrameInterval = 0.5f;  // patches/FrameInterval.cpp; 0 = the game's 0.05 s (0.5 by default since 1.0.5)
     int daysPerFrame = 1;              // patches/DaysPerFrame.cpp; 1 = the game's one day per frame (default since 1.0.4)
     bool diplomacyChangeMonthly = true; // patches/DiplomacyChange.cpp
     bool estatesMonthlyValidity = true; // patches/Estates.cpp
@@ -22,12 +23,21 @@ struct Config {
     // save_timing=1 (not written to the ini): a log line per save and save load (measure/SaveTiming.cpp); measure=1
     // turns it on too.
     bool saveTiming = false;
-    // tick_counters=1 (not written to the ini): per game month, how often the expensive parts of the country tick run
-    // (measure/TickCounters.cpp, docs/tick.md); diagnostics, a few ms per game day.
-    bool tickCounters = false;
-    bool modifiersFast = true;         // patches/Modifiers.cpp: CModifier::operator+= and GetModifiers, the same result
+    bool modifiersFast = true;         // patches/Modifiers.cpp, ArmySearch.cpp, TradeDownstream.cpp: the same result
     bool tickVerify = false;           // tick_verify=1 (not written to the ini): the tick patches also run the game's
                                        // code and log differences
+    // knowledge_index (third_party/bellows): CCountry::RefreshKnowledge's loop from indexes; GOG only; on by default
+    // since its checked runs (run26: no difference; run27: -1.8 ms per game day; the user's decision 2026-12-07).
+    bool knowledgeIndex = true;
+    // trade_range_cache (patches/TradeRange.cpp): IsInTradeRange answers kept up to 30 game days; GOG only; a small
+    // departure from the game (an answer can be late: 17 of 2 million in run32), on by default (the user's decision).
+    bool tradeRangeCache = true;
+    // pops_pacing (patches/PopsPacing.cpp): at speed 5 in single player, Paradox's online-service pump (pops_api.dll) at
+    // most every 500 ms per context instead of twice a frame; a small departure (online callbacks up to ~0.5 s late).
+    bool popsPacing = true;
+    // parfor_pool (patches/ParforPool.cpp): the daily tick's parallel loops on EU4Perf's own threads; GOG only; on by
+    // default since its checked run (run36: every index once, -1.6 ms per game day; the user's decision 2026-12-07).
+    bool parforPool = true;
 };
 
 Config loadConfig();
