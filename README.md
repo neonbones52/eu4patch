@@ -12,7 +12,7 @@ Game days per second in observer mode, new game 1444, speed 5, averaged over 144
 | CPU | vanilla | EU4Perf v1.0.4 | EU4Perf v1.0.5 with default settings (as shipped) |
 |---|---|---|---|
 | Intel i5-9400F | 7.9 | 16.0 (2.02×, +8.1) | **17.3** (2.18×, +9.4) |
-| AMD Ryzen 7 9800X3D | 21.6 | 38.7 | not measured yet |
+| AMD Ryzen 7 9800X3D | 21.6 | 32.5 | **35.0** (1.62×, +13.4) |
 
 −1.8 ms per game day (`knowledge_index`), −1.6 ms (`parfor_pool`), −0.6 ms of CPU (trade nodes), together roughly another 5–7% on a ~47 ms day, and more later in the game, where trade
 ranges, trade nodes and army searches cost much more than in 1444.
