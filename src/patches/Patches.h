@@ -57,7 +57,7 @@ bool installSaveZip(bool verify);
 // saves, serialisation: short arrays and fixed-point values written without the round trip through text (the same
 // bytes).
 bool installSaveWriter(bool verify);
-// saves, save_wake (GOG only): the loading-screen helper of saves, loads and cached-data rebuilds is woken when the
+// saves, save_wake: the loading-screen helper of saves, loads and cached-data rebuilds is woken when the
 // main thread joins it, instead of finishing its 50 ms sleep; timing = a log line per such join.
 bool installSaveWake(bool timing);
 void takeSaveWriterStats(uint64_t& calls, uint64_t& elems, uint64_t& fixed, uint64_t& checked,
@@ -69,18 +69,28 @@ void takeSaveWriterStats(uint64_t& calls, uint64_t& elems, uint64_t& fixed, uint
 // report = a line per game month (docs/tick.md).
 bool installModifiersFast(bool verify, bool report);
 void reportModifierDefs();
-// modifiers_fast, army searches (patches/ArmySearch.cpp, GOG only): inside one AI target search, path search or listing
+// modifiers_fast, army searches (patches/ArmySearch.cpp): inside one AI target search, path search or listing
 // of a unit's moves, the army's zone-of-control flag and speed modifier are worked out once per unit, not per move.
 bool installArmySearchMemo(bool verify, bool report);
-// modifiers_fast, trade nodes (patches/TradeDownstream.cpp, GOG only): CTradeNode::FindNodeDownStream walks each node
+// modifiers_fast, trade nodes (patches/TradeDownstream.cpp): CTradeNode::FindNodeDownStream walks each node
 // once instead of once per path to it, the same answer.
 bool installTradeDownstream(bool verify, bool report);
+// modifiers_fast, fleet cannons (patches/Cannons.cpp): CUnit::GetTotalNumOfCannons adds up the 8 modifier
+// types CShip::GetCannons reads instead of merging the country's and the flagship's whole modifiers into every ship's.
+bool installCannonsFast(bool verify, bool report);
+// modifiers_fast, the monthly country x country loops (patches/CountryPairs.cpp): CCountry::MonthlyUpdateSerial's
+// loops over all countries and over its own relation rows walk only the pairs and rows where something can change.
+bool installCountryPairs(bool verify, bool report);
+// modifiers_fast, province modifiers reset in place (patches/ProvinceRebuild.cpp): CProvince::CalculateModifier's fresh
+// CProvinceModifiers and its move into the province are replaced by a reset of the province's members to the same
+// contents, keeping their buffers.
+bool installProvinceRebuild(bool verify, bool report);
 
-// trade_range_cache (GOG only; a small departure: an answer can be up to 30 game days late): CCountry::IsInTradeRange
+// trade_range_cache (a small departure: an answer can be up to 30 game days late): CCountry::IsInTradeRange
 // kept per (country, province, threshold) until the country's province count changes or 30 days pass.
 bool installTradeRangeCache(bool verify, bool report);   // the value objects GetTolerance's view depends on, to the log (loading done)
 
-// knowledge_index (third_party/bellows/src/modules/knowledge_index.cpp, GOG only): CCountry::RefreshKnowledge's loop
+// knowledge_index (third_party/bellows/src/modules/knowledge_index.cpp): CCountry::RefreshKnowledge's loop
 // over the living countries from indexes (the four bits of each relation row) and without the pair bodies that do
 // nothing; verify = the game runs everything and the differences are counted; report = a line per game month.
 // Returns true (and stays off) on a build without its addresses.
@@ -92,12 +102,12 @@ bool installKnowledgeIndex(bool verify, bool report);
 // address. verify = nothing left out, what would be is timed; report = lines per game month.
 bool installPopsPacing(bool verify, bool report);
 
-// parfor_pool (GOG only): the daily tick's parallel loops (CPdxWorkSet, behaviour TryStealSpin) run on EU4Perf's own
+// parfor_pool: the daily tick's parallel loops (CPdxWorkSet, behaviour TryStealSpin) run on EU4Perf's own
 // threads in chunks sized by measured item cost, or inline when cheap; the same items, each once. verify = each
 // index's runs counted; report = a line per game month.
 bool installParforPool(bool verify, bool report);
 
-// heap = game | mimalloc | mimalloc_large: the game's heap on mimalloc, optionally on large pages. Installed from
+// heap = game | mimalloc | mimalloc_large | mimalloc_fixed: the game's heap on mimalloc, optionally on large pages. Installed from
 // DllMain, before the game's CRT starts (the mode is read even earlier, in a TLS callback); reported once the log is open.
 bool installHeap();
 bool heapActive();   // the game's allocations go to mimalloc

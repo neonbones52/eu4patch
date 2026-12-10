@@ -17,14 +17,14 @@
 // is &_Modifiers whatever the lookup says. The patch checks the state first and skips the lookup (~0.75% of the main
 // thread, hs_patched).
 //
-// GOG only (its definitions table has no Steam signature yet): CModifier::GetValue(this, out, type) (A: 0x1408E5E00). A dense modifier
+// CModifier::GetValue(this, out, type) (A: 0x1408E5E00). A dense modifier
 // answers type <= 0x286 by index; any other is scanned pair by pair for the first element of the type (0 when none), one
 // compare and branch per pair - and sparse lists of provinces and units hold hundreds of pairs. The value then goes to
 // the type's value object (definitions + type * 96 + 0x40) when there is one, else to *out. The patch scans 8 pairs a
 // step (AVX2: two 32-byte loads; SSE2: four 16-byte ones), the first pair of the type still wins, and reads exactly the
 // list's pairs; the rest is the game's code written out. A negative type goes to the game's function.
 //
-// GOG only, the idea from Bellows' province_modifier_view (MIT): CCountry::GetTolerance(this, out, province, religion)
+// The idea from Bellows' province_modifier_view (MIT): CCountry::GetTolerance(this, out, province, religion)
 // (A: 0x1402FFC10) copies the province's whole modifier list (allocations, a string, reference counts) only so that
 // GetToleranceOfGroup can read the first pair of type 0x266 or 0x267 from it (Game.h). The copy keeps every pair but the
 // 0x286 placeholders, in order, so the first pair of any other type is the province list's own: the patch calls the
@@ -553,7 +553,7 @@ void hookDayEnd() {
 
 static bool installGetValue(bool verify, bool report) {
     if (!addr::ModifierDefs_pData) {
-        logf("modifiers_fast: GetValue stays the game's on this build (its address is GOG only)");
+        logf("modifiers_fast: GetValue stays the game's on this build (it has not got its address)");
         return true;
     }
     g_valVerify = verify;

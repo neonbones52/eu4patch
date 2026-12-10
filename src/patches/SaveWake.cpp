@@ -1,4 +1,4 @@
-// saves, save_wake (GOG only; the game's work unchanged: docs/saves.md «save_wake»). Idea: Bellows' save_wake (MIT);
+// saves, save_wake (the game's work unchanged: docs/saves.md «save_wake»). Idea: Bellows' save_wake (MIT);
 // the code is ours.
 //
 // While the main thread saves (RunSaveGameTask), loads (RunLoadGameTask), rebuilds its cached data
@@ -96,7 +96,7 @@ void hkJoin(void* thread) {
 
 bool installSaveWake(bool timing) {
     if (!addr::LoadingScreen_UpdateFunc) {
-        logf("save_wake: this build has not got its address (GOG only), the game's sleep stays");
+        logf("save_wake: this build has not got its address, the game's sleep stays");
         return true;
     }
     g_timing = timing;

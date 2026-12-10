@@ -208,7 +208,7 @@ inline constexpr uint32_t Mod_nCapacity = 0x60;
 inline constexpr uint32_t Mod_nSize = 0x64;
 inline constexpr int32_t kModNone = 0x286;                // _MODIFIER_NONE_: skipped by operator+=
 
-// knowledge_index (third_party/bellows/src/modules/knowledge_index.cpp, docs/tick.md «knowledge_index»), GOG only
+// knowledge_index (third_party/bellows/src/modules/knowledge_index.cpp, docs/tick.md «knowledge_index»)
 // (SigTable.inc: 0 on other builds). A: the bytes are the ones Bellows pinned by SHA-256 in its symbols.toml; names
 // from the pdb.
 inline uint64_t Country_CalculateIsFriend = 0;   // bool (this, CCountry* other, CCountryTag by value, CString*)
@@ -225,7 +225,7 @@ inline uint64_t InGameIdler_InitGameData = 0;    // void (CInGameIdler*): after 
 inline uint64_t RK_LoopHead = 0, RK_Pair = 0, RK_Walk = 0, RK_WalkEnd = 0, RK_PairsDone = 0;
 inline uint64_t RebelIndex = 0, PirateIndex = 0, NativesIndex = 0;   // int: country indexes the loop's filter skips
 inline uint64_t Map_pInstance = 0;               // CMap*
-// modifiers_fast, its GetValue part (patches/Modifiers.cpp), GOG only. CModifier::GetValue (A: 0x1408E5E00) ends with
+// modifiers_fast, its GetValue part (patches/Modifiers.cpp). CModifier::GetValue (A: 0x1408E5E00) ends with
 // obj = *(defs + id * 96 + 0x40); obj ? obj->vtable[1](obj, out, this, &value) : *out = value.
 inline uint64_t ModifierDefs_pData = 0;          // the address of the definitions table pointer
 inline constexpr uint32_t kModDefSize = 96, ModDef_pValueObject = 0x40;
@@ -237,7 +237,7 @@ inline constexpr uint32_t kModDefSize = 96, ModDef_pValueObject = 0x40;
 inline uint64_t Country_GetToleranceInProvince = 0, Country_GetToleranceWithModifier = 0;
 inline constexpr uint32_t P_Modifier = 0x998;
 inline constexpr int32_t kModTolHeretic = 0x266, kModTolHeathen = 0x267;
-// Army searches (patches/ArmySearch.cpp), GOG only, A: their assembly. GetAnyModifierBoolean(unit, type, bool, CString*)
+// Army searches (patches/ArmySearch.cpp), A: their assembly. GetAnyModifierBoolean(unit, type, bool, CString*)
 // ORs the type from the leader, the unit's own modifier, its regiments (a modifier built for the call) and the country's
 // cached modifiers, through a callback each sub-unit; its CString* is stored and never read. GetAnyModifierValue(unit,
 // out, type, bool, CString* tooltip) sums the same (GetLeaderModifierValue sets *out first) and appends to the tooltip
@@ -250,19 +250,48 @@ inline uint64_t ArmyTargetSearch_FindNextTarget = 0, PathFind_Find = 0, Neighbor
 // CCountry::HaveAccess, whose country-pair part (HasConditionalAccess) the game itself keeps in the flag cache. Reads only
 // (the random log, when on, only writes log lines).
 inline uint64_t Army_HaveAccess = 0;
-// trade_range_cache (patches/TradeRange.cpp), GOG only: bool CCountry::IsInTradeRange(this, CProvince*, const CFixedPoint*
+// trade_range_cache (patches/TradeRange.cpp): bool CCountry::IsInTradeRange(this, CProvince*, const CFixedPoint*
 // threshold) (A: 0x140351FA0; the CFixedPoint comes by address).
 inline uint64_t Country_IsInTradeRange = 0;
-// modifiers_fast, trade nodes (patches/TradeDownstream.cpp), GOG only: bool CTradeNode::FindNodeDownStream(unused,
+// modifiers_fast, trade nodes (patches/TradeDownstream.cpp): bool CTradeNode::FindNodeDownStream(unused,
 // CTradeNode* a, CTradeNode* b, CTradeManager*) (A: 0x140B5A570): b is a, or lies downstream of a (depth-first walk of
 // the outgoing links, no visited set).
 inline uint64_t TradeNode_FindNodeDownStream = 0;
-// parfor_pool (patches/ParforPool.cpp), GOG only. The game's parallel loops (ParallelFor3/5 and a few more): a local
+// modifiers_fast, fleet cannons (patches/Cannons.cpp), A: GetTotalNumOfCannons' assembly (GOG 0x140D52DB0).
+inline uint64_t Unit_GetTotalNumOfCannons = 0;             // int (CUnit*)
+inline uint64_t SubUnit_GetDrillModifier = 0;              // CModifier* (CSubUnit*, CModifier* out): constructs out
+inline uint64_t SubUnit_GetRegimentCategoryModifier = 0;   // void (ESpecialUnitCategory, CCountryTag by value, CModifier*)
+inline uint64_t MercenaryCompany_GetModifier = 0;          // CModifier* (CMercenaryCompany*)
+inline uint64_t Leader_GetPersonality = 0;                 // CLeaderPersonality* (CLeader*): a CModifier at +0
+inline uint64_t SubUnit_GetTechCountry = 0;                // CCountryTag* (CSubUnit*, CCountryTag* out)
+inline uint64_t Navy_GetFlagship = 0;                      // CSubUnit* (CNavy*): only reads
+inline uint64_t Modifier_Dtor = 0;                         // void CModifier::~CModifier(this)
+inline uint64_t Navy_vtable = 0;                           // CNavy's vtable (its constructor writes it)
+// modifiers_fast, the monthly country x country loops (patches/CountryPairs.cpp), A: MonthlyUpdateSerial's
+// assembly (0x1402F3670): the pairs loop's site (lea rcx, [r12+0x1330], after this IsReal), after it, the rows loop's
+// start, its site (lea rcx, [r12+0x1510]), the code after it (lea r15, [r12+0x20])
+inline uint64_t MUS_PairsLoop = 0, MUS_PairsDone = 0, MUS_RowsStart = 0, MUS_RowsLoop = 0, MUS_RowsDone = 0;
+inline uint64_t Diplo_CheckExpirations = 0;     // void CDiplomacyStatus::CheckExpirations(this, bool alive)
+inline uint64_t Diplo_CheckCBExpirations = 0;   // void (this)
+inline uint64_t Diplo_UpdateTruce = 0, Diplo_UpdateSpyNetwork = 0;   // void (this)
+inline uint64_t Diplo_RemoveOpinion = 0;        // void (this, CTimedOpinionModifier*, int)
+inline uint64_t DiploView_UpdateDiplomaticInformation = 0;   // void CCountryDiplomacyView::...(this): clears +0x2884
+inline uint64_t DefaultDate = 0;                // CEU3Date: the default date (UpdateTruce compares today with it)
+inline uint64_t Ret_MUS_CheckExpirations = 0, Ret_MUS_CheckCBExpirations = 0, Ret_MUS_UpdateTruce = 0,
+                Ret_MUS_UpdateSpyNetwork = 0;
+// modifiers_fast, province modifiers reset in place (patches/ProvinceRebuild.cpp), A: CProvince::CalculateModifier's
+// assembly (0x1409F84E0): the constructor's call (mov rdx, rdi; lea rcx, [rsp+0x20]), after the destructor's call
+inline uint64_t Province_CalculateModifier = 0;   // void (CProvince*)
+inline uint64_t PCM_Rebuild = 0, PCM_AfterDtor = 0;
+inline uint64_t ProvinceModifiers_Ctor = 0;        // CProvinceModifiers* (this, CProvince*)
+inline uint64_t VecCString_Tidy = 0;               // std::vector<CString>::_Tidy (this)
+inline uint64_t VecSharedModifier_Tidy = 0;        // std::vector<std::shared_ptr<CModifier>>::_Tidy (this)
+// parfor_pool (patches/ParforPool.cpp). The game's parallel loops (ParallelFor3/5 and a few more): a local
 // CPdxWorkSet (behaviour +0x20, 2 = TryStealSpin; shared work data +0x10, null until Start), then
 // Start(this, int unused, int start, int count, std::function<void(int, CPdxAtomic32&)>* item,
 // std::function<void(bool)>* onEnd) (A: 0x1401798D0) and SpinTryStealWait(this) (A: 0x140179EC0).
 inline uint64_t WorkSet_Start = 0, WorkSet_SpinTryStealWait = 0;
-// saves, save_wake (patches/SaveWake.cpp), GOG only: bool UpdateFunc(void* functor) (A: 0x1405C3EF0), the loop body of
+// saves, save_wake (patches/SaveWake.cpp): bool UpdateFunc(void* functor) (A: 0x1405C3EF0), the loop body of
 // the helper thread that keeps the loading screen alive while the main thread saves, loads, rebuilds its cached data or
 // makes a random New World: calls slot 0x40 of [[functor] + 0x58] with 0, then Sleep(50), returns true.
 inline uint64_t LoadingScreen_UpdateFunc = 0;

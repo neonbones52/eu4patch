@@ -36,11 +36,14 @@
 namespace perf::patches {
 namespace {
 
-enum Mode { kGame, kMimalloc, kMimallocLarge };
-const char* const kModeNames[] = {"game", "mimalloc", "mimalloc_large"};
+// mimalloc_fixed: as mimalloc_large, but blocks of 1 MiB and more stay in the game's heap (kBigBlock).
+enum Mode { kGame, kMimalloc, kMimallocLarge, kMimallocFixed };
+const char* const kModeNames[] = {"game", "mimalloc", "mimalloc_large", "mimalloc_fixed"};
 const char kLargePagesEnv[] = "MIMALLOC_ALLOW_LARGE_OS_PAGES";
 
 Mode g_mode = kGame;
+constexpr SIZE_T kBigBlock = SIZE_T{1} << 20;   // mimalloc_fixed (see hkAlloc)
+SIZE_T g_bigBlock = ~SIZE_T{0};                 // kBigBlock with mimalloc_fixed, else no limit
 HANDLE g_processHeap = nullptr;
 bool g_installed = false;
 std::string g_installNote;   // DllMain runs before the log is open: heapReport() writes this out
@@ -68,7 +71,7 @@ Mode readMode() {
         WritePrivateProfileStringA("patches", "heap", kModeNames[kMimallocLarge], ini);
         return kMimallocLarge;
     }
-    for (int m = kGame; m <= kMimallocLarge; ++m)
+    for (int m = kGame; m <= kMimallocFixed; ++m)
         if (lstrcmpiA(v, kModeNames[m]) == 0) return static_cast<Mode>(m);
     return kGame;
 }
@@ -115,7 +118,9 @@ bool largePagesAvailable() {
 void NTAPI earlyTls(PVOID, DWORD reason, PVOID) {
     if (reason != DLL_PROCESS_ATTACH || !exeIsEu4()) return;
     g_mode = readMode();
-    if (g_mode == kMimallocLarge && largePagesAvailable()) SetEnvironmentVariableA(kLargePagesEnv, "1");
+    if (g_mode == kMimallocFixed) g_bigBlock = kBigBlock;
+    if ((g_mode == kMimallocLarge || g_mode == kMimallocFixed) && largePagesAvailable())
+        SetEnvironmentVariableA(kLargePagesEnv, "1");
 }
 
 // --- The hooks -------------------------------------------------------------------------------------------------------
@@ -132,11 +137,19 @@ bool miPaused() {
 
 void miFailed() { g_miPausedUntil.store(GetTickCount64() + 1000, std::memory_order_relaxed); }
 
+// heap=mimalloc_fixed: blocks of 1 MiB and more stay in the game's heap. The game reads some big arrays without a bounds check (Bellows found
+// the province array, 0x2E10 bytes a province, read past its end by a mod's province id beyond the map): in the Windows
+// heap such a read lands in other memory and goes unnoticed, as in vanilla, while a big mimalloc block ends at reserved
+// but uncommitted memory of its arena, so the same read crashes every time (a crash on loading a second save with
+// heap=mimalloc / mimalloc_large and not with heap=game, GitHub report 2026-12-09, a setup with many mods and DLC).
+// The small objects, where the heap's speed is, stay in mimalloc. An opt-in mode: the big arrays (the provinces, ~57 MB)
+// then lose the large pages, so the default modes keep every block in mimalloc.
+
 using AllocFn = LPVOID(WINAPI*)(HANDLE, DWORD, SIZE_T);
 AllocFn g_alloc = nullptr;
 LPVOID WINAPI hkAlloc(HANDLE heap, DWORD flags, SIZE_T size) {
     if (heap != g_processHeap || (flags & ~(HEAP_ZERO_MEMORY | HEAP_NO_SERIALIZE))) return g_alloc(heap, flags, size);
-    if (miPaused()) return g_alloc(heap, flags, size);
+    if (size >= g_bigBlock || miPaused()) return g_alloc(heap, flags, size);
     void* p = (flags & HEAP_ZERO_MEMORY) ? mi_zalloc(size) : mi_malloc(size);
     if (p) return p;
     // mimalloc out of memory: the game's heap may still have room, and the game does not survive a null.
@@ -162,11 +175,11 @@ PVOID NTAPI hkReAlloc(PVOID heap, ULONG flags, PVOID p, SIZE_T size) {
     if (flags & HEAP_REALLOC_IN_PLACE_ONLY) return mi_expand(p, size);
     const size_t old = mi_usable_size(p);
     void* q = nullptr;
-    if (!miPaused()) {
+    if (size < g_bigBlock && !miPaused()) {
         q = mi_realloc(p, size ? size : 1);
         if (!q) miFailed();
     }
-    if (!q) {   // mimalloc out of memory (p is still valid): move the block to the game's heap
+    if (!q) {   // a big block, or mimalloc out of memory (p is still valid): move the block to the game's heap
         q = g_alloc(g_processHeap, 0, size ? size : 1);
         if (!q) return nullptr;
         std::memcpy(q, p, old < size ? old : size);
@@ -281,6 +294,7 @@ void heapReport() {
     if (g_largeNote) logf("  large pages not asked for: %s; running as mimalloc on normal pages", g_largeNote);
     logf("  mimalloc %d, SeLockMemoryPrivilege %s, large page minimum %zu KB, probe block on %s", mi_version(),
          lockMemoryPrivilegeState(), GetLargePageMinimum() / 1024, largePageProbe());
+    if (g_mode == kMimallocFixed) logf("  blocks of %zu KB and more stay in the game's heap", kBigBlock / 1024);
 }
 
 } // namespace perf::patches

@@ -2,6 +2,7 @@
 
 #include "Game.h"
 #include "Hook.h"
+#include "Log.h"
 #include "measure/Counters.h"
 
 namespace perf::tick {
@@ -9,7 +10,7 @@ namespace {
 
 // Re-entry guard: a day renders frames (RenderFrameIfNeeded), and a nested frame must not close the day.
 thread_local int t_depth = 0;
-constexpr int kMax = 8;
+constexpr int kMax = 32;   // ~11 with measure=1 and tick_verify=1
 void (*g_dayEnd[kMax])(int64_t) = {};
 int g_nDayEnd = 0;
 
@@ -30,6 +31,7 @@ bool install() { return hook(game::addr::GameState_HandleDailyTick, &hk, &g_orig
 bool inDay() { return t_depth > 0; }
 void onDayEnd(void (*f)(int64_t)) {
     if (g_nDayEnd < kMax) g_dayEnd[g_nDayEnd++] = f;
+    else logf("tick: more than %d day-end callbacks, one left out (FAILED)", kMax);
 }
 
 } // namespace perf::tick

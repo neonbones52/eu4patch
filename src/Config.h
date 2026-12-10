@@ -23,19 +23,19 @@ struct Config {
     // save_timing=1 (not written to the ini): a log line per save and save load (measure/SaveTiming.cpp); measure=1
     // turns it on too.
     bool saveTiming = false;
-    bool modifiersFast = true;         // patches/Modifiers.cpp, ArmySearch.cpp, TradeDownstream.cpp: the same result
+    bool modifiersFast = true;         // patches/Modifiers.cpp and its parts (Patches.h)
     bool tickVerify = false;           // tick_verify=1 (not written to the ini): the tick patches also run the game's
                                        // code and log differences
-    // knowledge_index (third_party/bellows): CCountry::RefreshKnowledge's loop from indexes; GOG only; on by default
+    // knowledge_index (third_party/bellows): CCountry::RefreshKnowledge's loop from indexes; on by default
     // since its checked runs (run26: no difference; run27: -1.8 ms per game day; the user's decision 2026-12-07).
     bool knowledgeIndex = true;
-    // trade_range_cache (patches/TradeRange.cpp): IsInTradeRange answers kept up to 30 game days; GOG only; a small
+    // trade_range_cache (patches/TradeRange.cpp): IsInTradeRange answers kept up to 30 game days; a small
     // departure from the game (an answer can be late: 17 of 2 million in run32), on by default (the user's decision).
     bool tradeRangeCache = true;
     // pops_pacing (patches/PopsPacing.cpp): at speed 5 in single player, Paradox's online-service pump (pops_api.dll) at
     // most every 500 ms per context instead of twice a frame; a small departure (online callbacks up to ~0.5 s late).
     bool popsPacing = true;
-    // parfor_pool (patches/ParforPool.cpp): the daily tick's parallel loops on EU4Perf's own threads; GOG only; on by
+    // parfor_pool (patches/ParforPool.cpp): the daily tick's parallel loops on EU4Perf's own threads; on by
     // default since its checked run (run36: every index once, -1.6 ms per game day; the user's decision 2026-12-07).
     bool parforPool = true;
 };

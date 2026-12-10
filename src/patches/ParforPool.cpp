@@ -1,4 +1,4 @@
-// parfor_pool (GOG only; the same items, run by other threads: docs/tick.md «parfor_pool»). Idea and protocol: Bellows'
+// parfor_pool (the same items, run by other threads: docs/tick.md «parfor_pool»). Idea and protocol: Bellows'
 // parfor_pool (MIT); the code is ours.
 //
 // The game's parallel loops (ParallelFor3/5 and a few more) build a local CPdxWorkSet with behaviour 2 (TryStealSpin),
@@ -373,7 +373,7 @@ void onDayEnd(int64_t) {
 
 bool installParforPool(bool verify, bool report) {
     if (!addr::WorkSet_Start || !addr::WorkSet_SpinTryStealWait) {
-        logf("parfor_pool: this build has not got its addresses (GOG only), the game's loops stay");
+        logf("parfor_pool: this build has not got its addresses, the game's loops stay");
         return true;
     }
     g_verify = verify;

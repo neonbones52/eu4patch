@@ -1,4 +1,4 @@
-// trade_range_cache (GOG only, off by default; a small departure from the game: docs/tick.md «trade_range_cache»).
+// trade_range_cache (on by default; a small departure from the game: docs/tick.md «trade_range_cache»).
 //
 // CCountry::IsInTradeRange(country, province, threshold) (A: 0x140351FA0) answers yes at once for a province of the
 // capital's area (+0xE8); otherwise it scales the threshold by the country's range and runs GetTradingRangeTo, which
@@ -129,7 +129,7 @@ void onDayEnd(int64_t) {
 
 bool installTradeRangeCache(bool verify, bool report) {
     if (!addr::Country_IsInTradeRange) {
-        logf("trade_range_cache: this build has not got its address (GOG only), the patch stays off");
+        logf("trade_range_cache: this build has not got its address, the patch stays off");
         return true;
     }
     g_verify = verify;

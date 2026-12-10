@@ -125,6 +125,7 @@ RIPS_GOG = [
     ('Map_pInstance', 0x142323D58, 0x140A1C310),  # CMap* (IsAdjacentToEmpireProvince reads it)
     # modifier_value_fast (patches/Modifiers.cpp): the modifier types' definitions, 96 bytes each, value object at +0x40
     ('ModifierDefs_pData', 0x14233BEF8, 0x1408E5E00),   # as CModifier::GetValue reads it (A)
+    ('Navy_vtable', 0x141CB3298, 0x140908820),          # CNavy's vtable, as its constructor writes it (A)
 ]
 # modifiers_fast, GetTolerance without the copy (idea: Bellows' province_modifier_view; A: docs/tick.md)
 FUNCS += [
@@ -148,12 +149,58 @@ FUNCS += [
     # saves, save_wake (idea: Bellows' save_wake; A: docs/saves.md «save_wake»)
     ('LoadingScreen_UpdateFunc', 0x1405C3EF0),  # bool (void* functor): slot 0x40 of [[functor]+0x58] with 0, Sleep(50)
 ]
+# modifiers_fast, fleet cannons (idea: Bellows' cannon_merge; A: docs/tick.md «Пушки флота»)
+FUNCS += [
+    ('Unit_GetTotalNumOfCannons', 0x140D52DB0),   # int (CUnit*)
+    ('Modifier_Dtor', 0x1400943A0),               # CModifier::~CModifier
+]
+CANNON_CALLS = [   # what GetTotalNumOfCannons calls (A), found through its calls
+    ('SubUnit_GetDrillModifier', 0x140AE5C50, 0x140D52DFA, 0x140D52DB0),
+    ('SubUnit_GetRegimentCategoryModifier', 0x140AE6020, 0x140D52E11, 0x140D52DB0),
+    ('MercenaryCompany_GetModifier', 0x1408FF2A0, 0x140D52E28, 0x140D52DB0),
+    ('Leader_GetPersonality', 0x140865C50, 0x140D52E4F, 0x140D52DB0),
+    ('SubUnit_GetTechCountry', 0x140ADDA60, 0x140D52E79, 0x140D52DB0),
+    ('Navy_GetFlagship', 0x140912580, 0x140D52ED8, 0x140D52DB0),
+]
 RETS_GOG = [
     ('Ret_WillFortsBlock_AnyModifierBoolean', 0x140D43A46, 0x140D43A00, 'Unit_GetAnyModifierBoolean'),   # 0xE0
     ('Ret_MovementSpeed_AnyModifierValue', 0x1401A69BD, 0x1401A6830, 'Unit_GetAnyModifierValue'),        # 0xFB
 ]
 
-GOG_ONLY = set()   # every patch has its Steam values since 2026-12-07 (the mechanism stays for new debugging)
+# modifiers_fast, the monthly country x country loops (A: docs/tick.md «Месячные пары»)
+SITES += [
+    ('MUS_PairsLoop', 0x1402F3EA9, 0x1402F3670),   # lea rcx, [r12+0x1330]: the pairs loop's guard, after this IsReal
+    ('MUS_PairsDone', 0x1402F4055, 0x1402F3670),   # xor r14d, r14d: after the pairs loop
+    ('MUS_RowsStart', 0x1402F4064, 0x1402F3670),   # mov esi, r14d: the rows loop's start
+    ('MUS_RowsLoop', 0x1402F406E, 0x1402F3670),    # lea rcx, [r12+0x1510]
+    ('MUS_RowsDone', 0x1402F41C7, 0x1402F3670),    # lea r15, [r12+0x20]: after the rows loop
+]
+PAIRS_CALLS = [   # the loop bodies' callees, through their calls in MonthlyUpdateSerial
+    ('Diplo_CheckExpirations', 0x140A6AEA0, 0x1402F403E, 0x1402F3670),
+    ('Diplo_CheckCBExpirations', 0x140A6ACB0, 0x1402F4001, 0x1402F3670),
+    ('Diplo_UpdateTruce', 0x140A66570, 0x1402F40B6, 0x1402F3670),
+    ('Diplo_UpdateSpyNetwork', 0x140A66510, 0x1402F40CA, 0x1402F3670),
+    ('Diplo_RemoveOpinion', 0x140A6EF60, 0x1402F417C, 0x1402F3670),
+]
+FUNCS += [('DiploView_UpdateDiplomaticInformation', 0x140F00570)]
+RIPS_GOG += [('DefaultDate', 0x141FB53C4, 0x140A66570)]   # UpdateTruce: cmp edi, [DefaultDate]
+RETS_GOG += [
+    ('Ret_MUS_CheckExpirations', 0x1402F4043, 0x1402F3670, 'Diplo_CheckExpirations'),
+    ('Ret_MUS_CheckCBExpirations', 0x1402F4006, 0x1402F3670, 'Diplo_CheckCBExpirations'),
+    ('Ret_MUS_UpdateTruce', 0x1402F40BB, 0x1402F3670, 'Diplo_UpdateTruce'),
+    ('Ret_MUS_UpdateSpyNetwork', 0x1402F40CF, 0x1402F3670, 'Diplo_UpdateSpyNetwork'),
+]
+# modifiers_fast, province modifiers reset in place (A: docs/tick.md «Кандидаты», модификаторы провинций)
+FUNCS += [('Province_CalculateModifier', 0x1409F84E0), ('ProvinceModifiers_Ctor', 0x14095B790)]
+SITES += [
+    ('PCM_Rebuild', 0x1409F8539, 0x1409F84E0),     # mov rdx, rdi; lea rcx, [rsp+0x20]: the constructor's call
+    ('PCM_AfterDtor', 0x1409F8561, 0x1409F84E0),   # mov rax, [CurrentGameState]: after the destructor's call
+]
+PCM_CALLS = [   # the vectors' _Tidy, as the moves call them
+    ('VecCString_Tidy', 0x140094E90, 0x140329F85, 0x140329F00),          # CStaticModifier's move: _Pictures
+    ('VecSharedModifier_Tidy', 0x140094330, 0x14032A1E5, 0x14032A0E0),   # CModifier's move: _OwnedSubModifiers
+]
+GOG_ONLY = set()   # names whose patch is not carried over to Steam yet (debugging)
 RETS = [   # name, return address, function containing the call, expected callee
     ('Ret_DailyUpdateSerial_UpdateEstates', 0x1402EF520, 0x1402EE230, 'Country_UpdateEstates'),
     ('Ret_MonthlyUpdate_CountrySerial', 0x14075CF08, 0x14075C850, 'Country_MonthlyUpdateSerial'),
@@ -283,6 +330,26 @@ STEAM = {
     'NativesIndex': 0x14233D8DC,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
     'Map_pInstance': 0x14233FED8,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
     'ModifierDefs_pData': 0x142358080,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
+    # fleet cannons: GetTotalNumOfCannons, ~CModifier, GetCannons, CNavy's constructor found by masked bytes, the callees
+    # by GetTotalNumOfCannons' calls in order; each the same instruction for instruction (docs/tick.md «Пушки флота»)
+    'Unit_GetTotalNumOfCannons': 0x140D54600, 'Modifier_Dtor': 0x140094370, 'Navy_vtable': 0x141CCA7E0,
+    'SubUnit_GetDrillModifier': 0x140AE7230, 'SubUnit_GetRegimentCategoryModifier': 0x140AE7600,
+    'MercenaryCompany_GetModifier': 0x140900070, 'Leader_GetPersonality': 0x140866900,
+    'SubUnit_GetTechCountry': 0x140ADF040, 'Navy_GetFlagship': 0x140913350,
+    # country pairs: MonthlyUpdateSerial is byte for byte the GOG one (rel32 and RIP displacements aside), so the sites,
+    # calls and return addresses sit at the same offsets; the callees compared instruction for instruction: the same but
+    # CheckExpirations' frame and one more argument to its event call (docs/tick.md «Месячные пары»)
+    'MUS_PairsLoop': 0x1402F3EF9, 'MUS_PairsDone': 0x1402F40A5, 'MUS_RowsStart': 0x1402F40B4,
+    'MUS_RowsLoop': 0x1402F40BE, 'MUS_RowsDone': 0x1402F4217,
+    'Diplo_CheckExpirations': 0x140A6BEE0, 'Diplo_CheckCBExpirations': 0x140A6BCF0, 'Diplo_UpdateTruce': 0x140A675B0,
+    'Diplo_UpdateSpyNetwork': 0x140A67550, 'Diplo_RemoveOpinion': 0x140A6FFE0,
+    'DiploView_UpdateDiplomaticInformation': 0x140F01DC0, 'DefaultDate': 0x141FD13C4,
+    'Ret_MUS_CheckExpirations': 0x1402F4093, 'Ret_MUS_CheckCBExpirations': 0x1402F4056,
+    'Ret_MUS_UpdateTruce': 0x1402F410B, 'Ret_MUS_UpdateSpyNetwork': 0x1402F411F,
+    # province modifiers reset in place: CalculateModifier, the constructor, the moves, the destructor, Calculate and the
+    # vectors' _Tidy byte for byte the GOG ones (rel32 and RIP displacements aside); the _Tidy by the moves' calls
+    'Province_CalculateModifier': 0x1409F9500, 'ProvinceModifiers_Ctor': 0x14095C560, 'PCM_Rebuild': 0x1409F9559,
+    'PCM_AfterDtor': 0x1409F9581, 'VecCString_Tidy': 0x140094E60, 'VecSharedModifier_Tidy': 0x140094300,
 }
 MIN_BYTES = 12       # shortest pattern accepted even when shorter ones are unique
 MARGIN_INSNS = 2     # instructions added after the fit, so the pattern stays unique in a slightly different build
@@ -491,7 +558,7 @@ def main(gog_exe, steam_exe, out):
             return None
         i = next(k for k, ins in enumerate(seq) if kind(ins))
         add(name, kind(seq[i]), seq, i, target)
-    for name, target, call, within in CALLS:
+    for name, target, call, within in CALLS + CANNON_CALLS + PAIRS_CALLS + PCM_CALLS:
         seq = function(gog, cs, within)
         i = next(k for k, ins in enumerate(seq) if ins.address == call)
         assert seq[i].bytes[0] == 0xE8, name

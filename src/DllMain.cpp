@@ -86,6 +86,9 @@ DWORD WINAPI initThread(LPVOID) {
         ok &= patches::installModifiersFast(cfg.tickVerify, cfg.measure);
         ok &= patches::installArmySearchMemo(cfg.tickVerify, cfg.measure);
         ok &= patches::installTradeDownstream(cfg.tickVerify, cfg.measure);
+        ok &= patches::installCannonsFast(cfg.tickVerify, cfg.measure);
+        ok &= patches::installCountryPairs(cfg.tickVerify, cfg.measure);
+        ok &= patches::installProvinceRebuild(cfg.tickVerify, cfg.measure);
     }
     logf("measure: %s", cfg.measure ? "on (EU4Perf.csv, a line per game month)" : "off");
     if (cfg.measure) ok &= measure::install();

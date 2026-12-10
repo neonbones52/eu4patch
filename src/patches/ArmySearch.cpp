@@ -1,4 +1,4 @@
-// modifiers_fast, army searches (GOG only; the idea from Bellows' army_search_memo, MIT; docs/tick.md «army_search_memo»).
+// modifiers_fast, army searches (the idea from Bellows' army_search_memo, MIT; docs/tick.md «army_search_memo»).
 //
 // The AI's daily target search of an army (CArmyTargetSearch::FindNextTarget), a unit's path search (CPathFind::Find)
 // and the listing of a unit's moves from a province (CNeighborFinder::FindValidNeighborsAndTravelTime) price every move
@@ -291,7 +291,7 @@ bool installArmySearchMemo(bool verify, bool report) {
     if (!addr::Unit_GetAnyModifierBoolean || !addr::Unit_GetAnyModifierValue || !addr::ArmyTargetSearch_FindNextTarget ||
         !addr::PathFind_Find || !addr::NeighborFinder_FindValidNeighbors || !addr::Ret_WillFortsBlock_AnyModifierBoolean ||
         !addr::Ret_MovementSpeed_AnyModifierValue || !addr::Army_HaveAccess) {
-        logf("modifiers_fast: army searches stay the game's on this build (their addresses are GOG only)");
+        logf("modifiers_fast: army searches stay the game's on this build (it has not got their addresses)");
         return true;
     }
     g_verify = verify;

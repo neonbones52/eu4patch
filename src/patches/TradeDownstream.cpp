@@ -1,4 +1,4 @@
-// modifiers_fast, trade nodes (GOG only; the same answers as the game: docs/tick.md «Торговые узлы»). Idea: Bellows'
+// modifiers_fast, trade nodes (the same answers as the game: docs/tick.md «Торговые узлы»). Idea: Bellows'
 // trade_downstream (MIT); the code is ours.
 //
 // CTradeNode::FindNodeDownStream(unused, a, b, manager) (A: 0x140B5A570) answers whether trade node b is a or lies
@@ -182,7 +182,7 @@ void onDayEnd(int64_t) {
 
 bool installTradeDownstream(bool verify, bool report) {
     if (!addr::TradeNode_FindNodeDownStream) {
-        logf("trade_downstream: this build has not got its address (GOG only), the game's walk stays");
+        logf("trade_downstream: this build has not got its address, the game's walk stays");
         return true;
     }
     g_verify = verify;
