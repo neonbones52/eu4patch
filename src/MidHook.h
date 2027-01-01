@@ -6,7 +6,7 @@
 //
 // The caller guarantees what this file cannot see: the copied instructions are position independent (no RIP-relative
 // operand, no relative jump or call) and no jump of the game lands inside the replaced bytes after their first one;
-// tools/make_sigs.py's site signature pins the bytes, docs/tick.md records the checks (A: the function's assembly).
+// tools/make_sigs.py's site signature pins the bytes, docs/PATCHES.md records the checks (A: the function's assembly).
 // The handler must not change rsp. xmm6-xmm15 and the upper halves of the ymm registers are the handler's to keep (the
 // compiler keeps xmm6+ for any function; EU4Perf is built without AVX code in handlers).
 #include <cstdint>
@@ -26,5 +26,7 @@ using MidHandler = void (*)(MidContext*);
 // absolute: the site's address for image base 0x140000000 (game::addr); stolen: the length of the whole instructions
 // replaced, 5..16, which must equal the site's bytes `expect` (a last check against a wrong site). Writes the log line.
 bool midHook(uint64_t absolute, int stolen, const uint8_t* expect, MidHandler handler, const char* name);
+// The same for a site of `mov rcx, reg` (3 bytes) and a call to `callee`, whose distance differs between the builds.
+bool midHookCall(uint64_t absolute, const uint8_t (&mov)[3], uint64_t callee, MidHandler handler, const char* name);
 
 } // namespace perf

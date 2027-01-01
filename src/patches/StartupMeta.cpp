@@ -1,4 +1,4 @@
-// startup_meta: CMetaScriptTemplate argument and macro substitution in one pass. docs/startup.md.
+// startup_meta: CMetaScriptTemplate argument and macro substitution in one pass. docs/PATCHES.md.
 //
 // Scripted effects and triggers are templates: at every call site CMetaScriptTemplate::GenerateSource turns the
 // template back into text with the call's arguments ($arg$) and macros ([[arg] ... ]) filled in, and the text is parsed

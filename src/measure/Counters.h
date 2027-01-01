@@ -25,6 +25,7 @@ enum Id {
     DiploRun,        // diplomacy_change_monthly: walk run (1st of month, save load, multiplayer)
     EstatesSkipped,  // estates_monthly_validity: estate condition answered from the estates the country has
     DeadSkipped,     // monthly_skip_dead_tags: monthly update of a dead tag skipped
+    MonthlySpread,   // monthly_spread: a day's share of the monthly province and country updates (timed)
     kIdCount
 };
 

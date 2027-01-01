@@ -44,6 +44,7 @@ Config loadConfig() {
     c.diplomacyChangeMonthly = std::atoi(read(ini, "diplomacy_change_monthly", "1").c_str()) != 0;
     c.estatesMonthlyValidity = std::atoi(read(ini, "estates_monthly_validity", "1").c_str()) != 0;
     c.monthlySkipDeadTags = std::atoi(read(ini, "monthly_skip_dead_tags", "1").c_str()) != 0;
+    c.workSpread = std::atoi(read(ini, "work_spread", "1").c_str()) != 0;
     c.prefetch = std::atoi(read(ini, "prefetch", "1").c_str()) != 0;
     c.startup = std::atoi(read(ini, "startup", "1").c_str()) != 0;
     c.startupVerify = std::atoi(readHidden(ini, "startup_verify", "0").c_str()) != 0;

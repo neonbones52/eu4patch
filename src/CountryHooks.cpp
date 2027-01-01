@@ -104,6 +104,12 @@ bool onRefreshKnowledge(RefreshBeforeFn before, RefreshAfterFn after) {
     return hook(game::addr::Country_RefreshKnowledge, &hkRefresh, &g_refreshOrig, "CCountry::RefreshKnowledge");
 }
 
+void monthlyAgain(void* country, bool a, bool b) {
+    ++t_monthly;
+    g_monthlyOrig(country, a, b);
+    --t_monthly;
+}
+
 int dailyDepth() { return t_daily; }
 int monthlyDepth() { return t_monthly; }
 bool dailyHooked() { return g_dailyIn; }

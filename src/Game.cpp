@@ -57,4 +57,11 @@ bool keepVanilla() {
     return reinterpret_cast<bool (*)(void*)>(rva(addr::EU3Idler_IsMultiplayerWithPlayers))(owner);
 }
 
+bool isAI(uint64_t tag) {
+    void* gs = gameState();
+    const auto* first = field<const int32_t*>(gs, addr::GS_Controllers);
+    const auto* last = field<const int32_t*>(gs, addr::GS_Controllers + 8);
+    return first != last && first[static_cast<int16_t>(tag >> 32)] == 0;
+}
+
 } // namespace perf::game

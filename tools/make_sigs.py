@@ -27,9 +27,9 @@ Kinds:
         instruction's 32-bit displacement (masked in the pattern).
   Site  an instruction inside a function (where a patch hooks the middle of it, src/MidHook.cpp): pattern around it.
 
-GOG only: the names in GOG_ONLY (debugging and patches not yet carried over to Steam, the user's rule 2026-12-07)
-need no Steam value. Their patterns are fitted to the GOG build alone; Sig.cpp looks for them on the GOG build only and
-leaves them 0 elsewhere, which turns off only the patches that need them.
+Optional: the names in OPTIONAL belong to patches that check their addresses themselves. On a build that is neither the
+GOG nor the Steam one (Epic Games) such a name may be missing: Sig.cpp leaves it 0, which turns off only its patch. Any
+other name missing turns off everything.
 """
 import re
 import struct
@@ -77,7 +77,7 @@ FUNCS = [
     ('TriggerOptimizer_GetProfileGuidedRank', 0x140B99C90),
     ('LoadAssetsAudio', 0x1415C0730),
     ('AudioMusicOpen', 0x141693890),   # PhysFS zip.c ZIP_read (no name in the pdb)
-    # Saves (docs/saves.md): the chain an ironman autosave runs on the main thread, and loading
+    # Saves (docs/PATCHES.md): the chain an ironman autosave runs on the main thread, and loading
     ('SaveHelper_Autosave', 0x1405CB5D0),          # EU4SaveGameHelper::Autosave()
     ('SaveHelper_Save', 0x1405CB8B0),              # EU4SaveGameHelper::Save(SSaveGameParameters*)
     ('Save_MoveLocalSaveToBackup', 0x1405C4C00),   # anonymous MoveLocalSaveToBackup(SSaveGameParameters*)
@@ -91,7 +91,7 @@ FUNCS = [
     ('GameSetup_LoadFile', 0x140D83330),           # NGameSetup::LoadFile(app, CSession*, path, CBlob*, bool): "Continue"
     ('GameState_LoadLoader', 0x14074AAA0),         # CCurrentGameState::Load(this, CSaveGameLoader*): every save load
     ('SaveGameLoader_UnzipFile', 0x1405CCBF0),     # CSaveGameLoader::UnzipFile(CFile*, CMemoryFile*, CString*)
-    # Tick (docs/tick.md): the modifier patch (patches/Modifiers.cpp), knowledge_index
+    # Tick (docs/PATCHES.md): the modifier patch (patches/Modifiers.cpp), knowledge_index
     ('Country_RefreshKnowledge', 0x14093F060),          # CCountry::RefreshKnowledge(this, const char* fileline)
     ('Country_UpdateOpinionCachePair', 0x14038B210),    # CCountry::UpdateOpinionCache(this, CCountryTag, bool)
     ('Modifier_GetValue', 0x1408E5E00),                 # int* CModifier::GetValue(this, int* out, ModifierType)
@@ -99,7 +99,7 @@ FUNCS = [
 ]
 # knowledge_index (third_party/bellows, GOG only): what CCountry::RefreshKnowledge's loop calls and who changes what
 # its index is built from. A: the bytes equal the ones Bellows pinned in its plugin/symbols.toml (SHA-256), names from
-# the pdb (docs/tick.md, «knowledge_index»).
+# the pdb (docs/PATCHES.md).
 FUNCS += [
     ('Country_CalculateIsFriend', 0x14035A340),        # bool (this, CCountry* other, CCountryTag by value, CString*)
     ('Country_GetTopOverlord', 0x1403D7AD0),           # CCountryTag* (this, CCountryTag* result, bool)
@@ -127,11 +127,11 @@ RIPS_GOG = [
     ('ModifierDefs_pData', 0x14233BEF8, 0x1408E5E00),   # as CModifier::GetValue reads it (A)
     ('Navy_vtable', 0x141CB3298, 0x140908820),          # CNavy's vtable, as its constructor writes it (A)
 ]
-# modifiers_fast, GetTolerance without the copy (idea: Bellows' province_modifier_view; A: docs/tick.md)
+# modifiers_fast, GetTolerance without the copy (idea: Bellows' province_modifier_view; A: docs/PATCHES.md)
 FUNCS += [
     ('Country_GetToleranceInProvince', 0x1402FFC10),   # CFixedPoint* (this, out, CProvince*, CReligion*): copies +0x998
     ('Country_GetToleranceWithModifier', 0x140300360), # CFixedPoint* (this, out, CModifier* local, CReligion*)
-    # modifiers_fast, army searches (idea: Bellows' army_search_memo; A: docs/tick.md)
+    # modifiers_fast, army searches (idea: Bellows' army_search_memo; A: docs/PATCHES.md)
     ('Unit_GetAnyModifierBoolean', 0x140D3F290),       # bool (CUnit*, ModifierType, bool, CString* unused)
     ('Unit_GetAnyModifierValue', 0x140D3EF40),         # CFixedPoint* (CUnit*, out, ModifierType, bool, CString* tooltip)
     ('ArmyTargetSearch_FindNextTarget', 0x1401022E0),  # the AI's daily target search of an army (12 arguments)
@@ -140,16 +140,16 @@ FUNCS += [
     ('Country_IsInTradeRange', 0x140351FA0),   # bool (this, CProvince*, const CFixedPoint* threshold): trade_range_cache
     ('Army_HaveAccess', 0x1401A22B0),   # bool CArmy::HaveAccess(this, CProvince*, bool, bool, bool, CCountryTag, CString*,
                                         #                        bool, CCountryFlagCache<char>*)
-    # modifiers_fast, trade nodes (idea: Bellows' trade_downstream; A: docs/tick.md «Торговые узлы»)
+    # modifiers_fast, trade nodes (idea: Bellows' trade_downstream; A: docs/PATCHES.md)
     ('TradeNode_FindNodeDownStream', 0x140B5A570),   # bool (CTradeNode* unused, CTradeNode* a, CTradeNode* b, CTradeManager*)
-    # parfor_pool (idea: Bellows' parfor_pool; A: docs/tick.md «parfor_pool»)
+    # parfor_pool (idea: Bellows' parfor_pool; A: docs/PATCHES.md)
     ('WorkSet_Start', 0x1401798D0),             # void (CPdxWorkSet*, int unused, int start, int count, function* item,
                                                 #       function* onEnd)
     ('WorkSet_SpinTryStealWait', 0x140179EC0),  # void (CPdxWorkSet*)
-    # saves, save_wake (idea: Bellows' save_wake; A: docs/saves.md «save_wake»)
+    # saves, save_wake (idea: Bellows' save_wake; A: docs/PATCHES.md)
     ('LoadingScreen_UpdateFunc', 0x1405C3EF0),  # bool (void* functor): slot 0x40 of [[functor]+0x58] with 0, Sleep(50)
 ]
-# modifiers_fast, fleet cannons (idea: Bellows' cannon_merge; A: docs/tick.md «Пушки флота»)
+# modifiers_fast, fleet cannons (idea: Bellows' cannon_merge; A: docs/PATCHES.md)
 FUNCS += [
     ('Unit_GetTotalNumOfCannons', 0x140D52DB0),   # int (CUnit*)
     ('Modifier_Dtor', 0x1400943A0),               # CModifier::~CModifier
@@ -167,7 +167,7 @@ RETS_GOG = [
     ('Ret_MovementSpeed_AnyModifierValue', 0x1401A69BD, 0x1401A6830, 'Unit_GetAnyModifierValue'),        # 0xFB
 ]
 
-# modifiers_fast, the monthly country x country loops (A: docs/tick.md «Месячные пары»)
+# modifiers_fast, the monthly country x country loops (A: docs/PATCHES.md)
 SITES += [
     ('MUS_PairsLoop', 0x1402F3EA9, 0x1402F3670),   # lea rcx, [r12+0x1330]: the pairs loop's guard, after this IsReal
     ('MUS_PairsDone', 0x1402F4055, 0x1402F3670),   # xor r14d, r14d: after the pairs loop
@@ -190,7 +190,7 @@ RETS_GOG += [
     ('Ret_MUS_UpdateTruce', 0x1402F40BB, 0x1402F3670, 'Diplo_UpdateTruce'),
     ('Ret_MUS_UpdateSpyNetwork', 0x1402F40CF, 0x1402F3670, 'Diplo_UpdateSpyNetwork'),
 ]
-# modifiers_fast, province modifiers reset in place (A: docs/tick.md «Кандидаты», модификаторы провинций)
+# modifiers_fast, province modifiers reset in place (A: docs/PATCHES.md)
 FUNCS += [('Province_CalculateModifier', 0x1409F84E0), ('ProvinceModifiers_Ctor', 0x14095B790)]
 SITES += [
     ('PCM_Rebuild', 0x1409F8539, 0x1409F84E0),     # mov rdx, rdi; lea rcx, [rsp+0x20]: the constructor's call
@@ -200,7 +200,68 @@ PCM_CALLS = [   # the vectors' _Tidy, as the moves call them
     ('VecCString_Tidy', 0x140094E90, 0x140329F85, 0x140329F00),          # CStaticModifier's move: _Pictures
     ('VecSharedModifier_Tidy', 0x140094330, 0x14032A1E5, 0x14032A0E0),   # CModifier's move: _OwnedSubModifiers
 ]
-GOG_ONLY = set()   # names whose patch is not carried over to Steam yet (debugging)
+# monthly_spread (A: docs/PATCHES.md)
+FUNCS += [('Province_MonthlyUpdateSerial', 0x1409F25A0)]
+# province_modifiers_parallel (A: docs/PATCHES.md)
+MPS_FUNCS = [('GreatProject_UpdateCachedData', 0x1407D02F0)]
+FUNCS += MPS_FUNCS
+MPS_SITES = [
+    ('MPS_Start', 0x1409F25BC, 0x1409F25A0),            # mov r13, rcx; mov rax, [rcx+0x28]: after the prologue
+    ('MPS_Modifiers', 0x1409F28B1, 0x1409F25A0),        # mov rcx, r13; call CalculateModifier
+    ('MPS_AfterModifiers', 0x1409F28B9, 0x1409F25A0),   # after the call
+]
+SITES += MPS_SITES
+# country_modifiers_parallel (A: docs/PATCHES.md)
+MUC_SITES = [
+    ('MUC_Start', 0x1402F369C, 0x1402F3670),            # movzx r13d, dl; mov r12, rcx: after the prologue
+    ('MUC_Modifiers', 0x1402F642D, 0x1402F3670),        # mov rcx, r12; call CalculateModifier
+    ('MUC_AfterModifiers', 0x1402F6435, 0x1402F3670),   # after the call
+    ('MUC_Epilogue', 0x1402F7DB8, 0x1402F3670),         # mov rbx, [rsp+0x368]
+]
+SITES += MUC_SITES
+# army_pass_parallel (A: docs/PATCHES.md); CArmy::DailyUpdate lies in several .pdata parts
+ARMY_SITES = [
+    ('ADU_Attrition', 0x1401A2E84, 0x1401A2E84),       # mov dword ptr [rsp+0x28], -1: before GetAttritionLevel
+    ('ADU_Epilogue', 0x1401A2FA4, 0x1401A2ECE),        # mov rbx, [rsp+0x58]
+    ('DU_CountriesDone', 0x14075B28A, 0x14075ADA0),    # xor edx, edx: after DailyUpdateSerialCountry
+    ('TE_Entry', 0x1401967AE, 0x140195E40),            # mov rdx, [rcx+8]: push_back into a province's entries
+    ('TE_EntryDone', 0x1401967CC, 0x140195E40),        # after it
+]
+SITES += ARMY_SITES
+ARMY_CALLS = [
+    ('Army_GetAttritionLevel', 0x1401A50B0, 0x1401A2E9F, 0x1401A2E84),
+    ('Date_GetYear', 0x1400CFDA0, 0x1401A2F48, 0x1401A2ECE),
+    ('Date_GetDayOfYear', 0x1400CFE40, 0x1401A2F5A, 0x1401A2ECE),
+    ('TE_UpdateArmy', 0x140195E40, 0x1401A2F9F, 0x1401A2ECE),
+    ('TE_VersionEmplace', 0x140198E70, 0x140195EA6, 0x140195E40),
+    ('TE_EntryGrow', 0x140142340, 0x1401967C7, 0x140195E40),
+]
+ARMY_RIPS = [('TE_Instance', 0x14240F870, 0x1401A2ECE)]
+RIPS_GOG += ARMY_RIPS
+# war_days_spread, army_power_weekly
+FUNCS += [
+    ('Diplomacy_Clear', 0x1404E0C60),                 # CDiplomacy::Clear(this): patches/DiplomacyClear.cpp
+    ('Country_UpdateOpinionCacheAll', 0x14038B0C0),   # CCountry::UpdateOpinionCache(this, bool)
+    ('CB_UpdateIfNeeded', 0x1404425C0),               # CCountryCasusBellis::UpdateCasusBellisIfNeeded(this, fileline)
+]
+POWER_GOG = [('Country_CalculateArmyPower', 0x14093B9C0), ('Country_CalculateMilitaryPower', 0x14093BCA0)]
+FUNCS += POWER_GOG
+POWER_SITES = [   # army_power_weekly
+    ('DUS_Power', 0x1402EE485, 0x1402EE230),       # lea rdi, [r14+0x28C0]: the block of the three powers
+    ('DUS_PowerDone', 0x1402EE4E4, 0x1402EE230),   # mov eax, [rax+0x1DD0]: after it, rax = the game state
+]
+SITES += POWER_SITES
+SPREAD_CALLS = [   # by their calls in MonthlyUpdate: the ParallelFor3 instances are alike byte for byte
+    ('Par_ProvinceMonthly', 0x14077FAC0, 0x14075CB0F, 0x14075C850),
+    ('Random_GetIntegersForMacro', 0x1414C1030, 0x14075CE1C, 0x14075C850),
+    ('Par_CountryMonthly', 0x14077DC20, 0x14075CE45, 0x14075C850),
+    ('Par_CountryFavors', 0x14077E0D0, 0x14075CE69, 0x14075C850),
+    ('Par_CountryPowerBalance', 0x14077FF70, 0x14075CE8D, 0x14075C850),
+]
+# names whose patch checks them and does without (see above)
+OPTIONAL = {'Diplomacy_Clear', 'Province_MonthlyUpdateSerial'} | {name for name, *_ in SPREAD_CALLS + POWER_GOG +
+                                                                  POWER_SITES + MPS_FUNCS + MPS_SITES + MUC_SITES +
+                                                                  ARMY_SITES + ARMY_CALLS + ARMY_RIPS}
 RETS = [   # name, return address, function containing the call, expected callee
     ('Ret_DailyUpdateSerial_UpdateEstates', 0x1402EF520, 0x1402EE230, 'Country_UpdateEstates'),
     ('Ret_MonthlyUpdate_CountrySerial', 0x14075CF08, 0x14075C850, 'Country_MonthlyUpdateSerial'),
@@ -296,49 +357,49 @@ STEAM = {
     'Modifier_AddAssign': 0x1408EA420,
     'Operator_NewArray': 0x141A33310,
     'CountryDataBase_pInstance': 0x14233D8D0,
-    'Country_CalculateIsFriend': 0x14035A470,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Country_GetTopOverlord': 0x1403D7C00,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Province_IsOverseas': 0x1409FABE0,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Province_IsAdjacentToEmpireProvince': 0x140A1D330,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Papacy_AccessInstanceData': 0x140A47DB0,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Province_SetCulture': 0x140A15C60,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Province_SetOwner': 0x140A00270,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'GameState_ChangeTags': 0x140763B70,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'InGameIdler_InitGameData': 0x14081AB20,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Country_GetToleranceInProvince': 0x1402FFC60,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Country_GetToleranceWithModifier': 0x1403003B0,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Unit_GetAnyModifierBoolean': 0x140D40AE0,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Unit_GetAnyModifierValue': 0x140D40790,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'ArmyTargetSearch_FindNextTarget': 0x1401022B0,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'PathFind_Find': 0x14096C520,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'NeighborFinder_FindValidNeighbors': 0x140195750,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Country_IsInTradeRange': 0x1403520D0,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Army_HaveAccess': 0x1401A2280,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'TradeNode_FindNodeDownStream': 0x140B5BD90,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'WorkSet_Start': 0x1401798A0,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'WorkSet_SpinTryStealWait': 0x140179E90,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'LoadingScreen_UpdateFunc': 0x1405C4460,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Ret_WillFortsBlock_AnyModifierBoolean': 0x140D45296,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Ret_MovementSpeed_AnyModifierValue': 0x1401A698D,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'RK_LoopHead': 0x140941480,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'RK_Pair': 0x14094152D,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'RK_Walk': 0x140941DC7,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'RK_WalkEnd': 0x140941FD7,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'RK_PairsDone': 0x1409420B1,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'RebelIndex': 0x14233D8A4,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'PirateIndex': 0x14233D8D8,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'NativesIndex': 0x14233D8DC,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'Map_pInstance': 0x14233FED8,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
-    'ModifierDefs_pData': 0x142358080,   # 2026-12-07: found in the Steam exe (docs/tick.md «Steam»)
+    'Country_CalculateIsFriend': 0x14035A470,
+    'Country_GetTopOverlord': 0x1403D7C00,
+    'Province_IsOverseas': 0x1409FABE0,
+    'Province_IsAdjacentToEmpireProvince': 0x140A1D330,
+    'Papacy_AccessInstanceData': 0x140A47DB0,
+    'Province_SetCulture': 0x140A15C60,
+    'Province_SetOwner': 0x140A00270,
+    'GameState_ChangeTags': 0x140763B70,
+    'InGameIdler_InitGameData': 0x14081AB20,
+    'Country_GetToleranceInProvince': 0x1402FFC60,
+    'Country_GetToleranceWithModifier': 0x1403003B0,
+    'Unit_GetAnyModifierBoolean': 0x140D40AE0,
+    'Unit_GetAnyModifierValue': 0x140D40790,
+    'ArmyTargetSearch_FindNextTarget': 0x1401022B0,
+    'PathFind_Find': 0x14096C520,
+    'NeighborFinder_FindValidNeighbors': 0x140195750,
+    'Country_IsInTradeRange': 0x1403520D0,
+    'Army_HaveAccess': 0x1401A2280,
+    'TradeNode_FindNodeDownStream': 0x140B5BD90,
+    'WorkSet_Start': 0x1401798A0,
+    'WorkSet_SpinTryStealWait': 0x140179E90,
+    'LoadingScreen_UpdateFunc': 0x1405C4460,
+    'Ret_WillFortsBlock_AnyModifierBoolean': 0x140D45296,
+    'Ret_MovementSpeed_AnyModifierValue': 0x1401A698D,
+    'RK_LoopHead': 0x140941480,
+    'RK_Pair': 0x14094152D,
+    'RK_Walk': 0x140941DC7,
+    'RK_WalkEnd': 0x140941FD7,
+    'RK_PairsDone': 0x1409420B1,
+    'RebelIndex': 0x14233D8A4,
+    'PirateIndex': 0x14233D8D8,
+    'NativesIndex': 0x14233D8DC,
+    'Map_pInstance': 0x14233FED8,
+    'ModifierDefs_pData': 0x142358080,
     # fleet cannons: GetTotalNumOfCannons, ~CModifier, GetCannons, CNavy's constructor found by masked bytes, the callees
-    # by GetTotalNumOfCannons' calls in order; each the same instruction for instruction (docs/tick.md «Пушки флота»)
+    # by GetTotalNumOfCannons' calls in order; each the same instruction for instruction (docs/PATCHES.md)
     'Unit_GetTotalNumOfCannons': 0x140D54600, 'Modifier_Dtor': 0x140094370, 'Navy_vtable': 0x141CCA7E0,
     'SubUnit_GetDrillModifier': 0x140AE7230, 'SubUnit_GetRegimentCategoryModifier': 0x140AE7600,
     'MercenaryCompany_GetModifier': 0x140900070, 'Leader_GetPersonality': 0x140866900,
     'SubUnit_GetTechCountry': 0x140ADF040, 'Navy_GetFlagship': 0x140913350,
     # country pairs: MonthlyUpdateSerial is byte for byte the GOG one (rel32 and RIP displacements aside), so the sites,
     # calls and return addresses sit at the same offsets; the callees compared instruction for instruction: the same but
-    # CheckExpirations' frame and one more argument to its event call (docs/tick.md «Месячные пары»)
+    # CheckExpirations' frame and one more argument to its event call (docs/PATCHES.md)
     'MUS_PairsLoop': 0x1402F3EF9, 'MUS_PairsDone': 0x1402F40A5, 'MUS_RowsStart': 0x1402F40B4,
     'MUS_RowsLoop': 0x1402F40BE, 'MUS_RowsDone': 0x1402F4217,
     'Diplo_CheckExpirations': 0x140A6BEE0, 'Diplo_CheckCBExpirations': 0x140A6BCF0, 'Diplo_UpdateTruce': 0x140A675B0,
@@ -348,8 +409,26 @@ STEAM = {
     'Ret_MUS_UpdateTruce': 0x1402F410B, 'Ret_MUS_UpdateSpyNetwork': 0x1402F411F,
     # province modifiers reset in place: CalculateModifier, the constructor, the moves, the destructor, Calculate and the
     # vectors' _Tidy byte for byte the GOG ones (rel32 and RIP displacements aside); the _Tidy by the moves' calls
+    'Country_UpdateOpinionCacheAll': 0x14038B1F0, 'CB_UpdateIfNeeded': 0x1404426F0,
     'Province_CalculateModifier': 0x1409F9500, 'ProvinceModifiers_Ctor': 0x14095C560, 'PCM_Rebuild': 0x1409F9559,
     'PCM_AfterDtor': 0x1409F9581, 'VecCString_Tidy': 0x140094E60, 'VecSharedModifier_Tidy': 0x140094300,
+    # work_spread and CDiplomacy::Clear: the functions cut or hooked and all they call directly, with the modifiers' step
+    # tables (0x141CD0430, 0x141CCC340), are the GOG ones instruction for instruction, stack frames and line numbers
+    # included, but for message windows and CEU3Idler's shifted fields (docs/PATCHES.md)
+    'Diplomacy_Clear': 0x1404E0D90,
+    'Province_MonthlyUpdateSerial': 0x1409F35C0, 'Par_ProvinceMonthly': 0x140780880,
+    'Random_GetIntegersForMacro': 0x1414C74C0, 'Par_CountryMonthly': 0x14077E9E0, 'Par_CountryFavors': 0x14077EE90,
+    'Par_CountryPowerBalance': 0x140780D30,
+    'Country_CalculateArmyPower': 0x14093C790, 'Country_CalculateMilitaryPower': 0x14093CA70,
+    'DUS_Power': 0x1402EE4D5, 'DUS_PowerDone': 0x1402EE534,
+    'GreatProject_UpdateCachedData': 0x1407D0F80, 'MPS_Start': 0x1409F35DC, 'MPS_Modifiers': 0x1409F38D1,
+    'MPS_AfterModifiers': 0x1409F38D9,
+    'MUC_Start': 0x1402F36EC, 'MUC_Modifiers': 0x1402F647D, 'MUC_AfterModifiers': 0x1402F6485,
+    'MUC_Epilogue': 0x1402F7E08,
+    'ADU_Attrition': 0x1401A2E54, 'ADU_Epilogue': 0x1401A2F74, 'DU_CountriesDone': 0x14075C0CA,
+    'TE_Entry': 0x14019677E, 'TE_EntryDone': 0x14019679C, 'Army_GetAttritionLevel': 0x1401A5080,
+    'Date_GetYear': 0x1400CFD70, 'Date_GetDayOfYear': 0x1400CFE10, 'TE_UpdateArmy': 0x140195E10,
+    'TE_VersionEmplace': 0x140198E40, 'TE_EntryGrow': 0x140142310, 'TE_Instance': 0x14242BA00,
 }
 MIN_BYTES = 12       # shortest pattern accepted even when shorter ones are unique
 MARGIN_INSNS = 2     # instructions added after the fit, so the pattern stays unique in a slightly different build
@@ -524,15 +603,11 @@ def main(gog_exe, steam_exe, out):
     gog, steam = Image(gog_exe), Image(steam_exe)
     cs = Cs(CS_ARCH_X86, CS_MODE_64)
     cs.detail = True
-    rows = []   # name, kind, pattern, off, end, GOG value, Steam value, callee, GOG only
+    rows = []   # name, kind, pattern, off, end, GOG value, Steam value, callee, optional
 
     def add(name, kind, seq, i, want, callee=None, fixed_start=False):
-        if name in GOG_ONLY:
-            p, off, end = fit(gog, [], seq, i, kind, want, [], fixed_start)
-            rows.append((name, kind, p, off, end, want, 0, callee, True))
-            return
         p, off, end = fit(gog, [steam], seq, i, kind, want, [STEAM[name]], fixed_start)
-        rows.append((name, kind, p, off, end, want, STEAM[name], callee, False))
+        rows.append((name, kind, p, off, end, want, STEAM[name], callee, name in OPTIONAL))
 
     for name, va in FUNCS:
         add(name, 'Func', function(gog, cs, va), 0, va, fixed_start=True)
@@ -558,7 +633,7 @@ def main(gog_exe, steam_exe, out):
             return None
         i = next(k for k, ins in enumerate(seq) if kind(ins))
         add(name, kind(seq[i]), seq, i, target)
-    for name, target, call, within in CALLS + CANNON_CALLS + PAIRS_CALLS + PCM_CALLS:
+    for name, target, call, within in CALLS + CANNON_CALLS + PAIRS_CALLS + PCM_CALLS + SPREAD_CALLS + ARMY_CALLS:
         seq = function(gog, cs, within)
         i = next(k for k, ins in enumerate(seq) if ins.address == call)
         assert seq[i].bytes[0] == 0xE8, name
@@ -574,13 +649,13 @@ def main(gog_exe, steam_exe, out):
         f.write('// Generated by tools/make_sigs.py from the GOG eu4.exe 1.37.5 (TimeDateStamp 0x%08X), checked against the\n'
                 '// Steam one (0x%08X). Do not edit.\n' % (gog.stamp, steam.stamp))
         f.write('// name, kind, pattern, off, end, value in the GOG build, in the Steam build, where the result goes,\n'
-                '// expected callee, GOG only\n')
-        for name, kind, p, off, end, gv, sv, callee, gog_only in rows:
+                '// expected callee, optional\n')
+        for name, kind, p, off, end, gv, sv, callee, optional in rows:
             f.write('{"%s", Kind::%s, "%s", %d, %d, 0x%X, 0x%X, &addr::%s, %s, %s},\n'
                     % (name, kind, text(p), off, end, gv, sv, name, '&addr::' + callee if callee else 'nullptr',
-                       'true' if gog_only else 'false'))
-    for name, kind, p, off, end, gv, sv, callee, gog_only in rows:
-        print(f'{kind:4} {name:40} {len(p):3} bytes{"  GOG only" if gog_only else ""}')
+                       'true' if optional else 'false'))
+    for name, kind, p, off, end, gv, sv, callee, optional in rows:
+        print(f'{kind:4} {name:40} {len(p):3} bytes{"  optional" if optional else ""}')
 
 
 if __name__ == '__main__':

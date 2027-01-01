@@ -7,8 +7,8 @@
 //
 // Safety: a signature must match exactly once in .text, a call site must call the function it is expected to call,
 // and on the GOG and Steam builds every result must equal the value checked there. Anything else and nothing is
-// resolved: the patches stay out and the game runs as vanilla. GOG-only entries (debugging, patches not carried over
-// to Steam yet) are looked for on the GOG build only and are 0 elsewhere; a patch that needs one checks it.
+// resolved: the patches stay out and the game runs as vanilla. Optional entries may be missing on a build that is neither
+// of the two (Epic Games): they are 0 there, and a patch that needs one checks it.
 #include <windows.h>
 
 #include <algorithm>
@@ -43,7 +43,7 @@ struct Entry {
     uint64_t steam;        // the value in the Steam build
     uint64_t* out;
     const uint64_t* callee;
-    bool gogOnly;          // looked for on the GOG build only, 0 elsewhere: only the patches that need it stay off
+    bool optional;         // may be missing on an unknown build, 0 then: only the patches that need it stay off
 };
 
 using namespace addr;
@@ -136,16 +136,17 @@ bool resolveAddresses(bool logFailures) {
         return false;
     }
     const Build build = knownBuild();
-    int bad = 0, skipped = 0;
+    int bad = 0, missing = 0;
     std::vector<uint64_t> found(std::size(kTable));
     for (size_t k = 0; k < std::size(kTable); ++k) {
         const Entry& e = kTable[k];
-        if (e.gogOnly && build != Build::Gog) {
-            ++skipped;
-            continue;
-        }
         const uint8_t* m = nullptr;
         const int n = find(text, parse(e.pattern), &m);
+        if (n != 1 && e.optional && build == Build::Other) {
+            logf("signature %s: %s, its patch stays off", e.name, n ? "matches more than once" : "not found");
+            ++missing;
+            continue;
+        }
         if (n != 1) {
             if (logFailures) logf("signature %s: %s", e.name, n ? "matches more than once" : "not found");
             ++bad;
@@ -189,7 +190,6 @@ bool resolveAddresses(bool logFailures) {
     // On the builds they were made and checked against, the signatures must give exactly the values checked there.
     if (build != Build::Other)
         for (size_t k = 0; k < std::size(kTable); ++k) {
-            if (kTable[k].gogOnly && build != Build::Gog) continue;
             const uint64_t want = build == Build::Gog ? kTable[k].gog : kTable[k].steam;
             if (found[k] && found[k] != want) {
                 if (logFailures)
@@ -205,13 +205,11 @@ bool resolveAddresses(bool logFailures) {
         return false;
     }
     for (size_t k = 0; k < std::size(kTable); ++k) *kTable[k].out = found[k];
-    const size_t searched = std::size(kTable) - static_cast<size_t>(skipped);
     if (build != Build::Other)
-        logf("signatures: all %zu found (%.0f ms), equal to the %s build's values%s", searched, ms, buildName(build),
-             skipped ? " (GOG-only ones not looked for)" : "");
+        logf("signatures: all %zu found (%.0f ms), equal to the %s build's values", std::size(kTable), ms, buildName(build));
     else
-        logf("signatures: all %zu found (%.0f ms; %d GOG-only not looked for); idler fields at 0x%llX, 0x%llX", searched,
-             ms, skipped, static_cast<unsigned long long>(addr::Idler_pGameSpeed),
+        logf("signatures: %zu of %zu found (%.0f ms); idler fields at 0x%llX, 0x%llX", std::size(kTable) - missing,
+             std::size(kTable), ms, static_cast<unsigned long long>(addr::Idler_pGameSpeed),
              static_cast<unsigned long long>(addr::Idler_pApplication));
     return true;
 }

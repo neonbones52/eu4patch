@@ -1,4 +1,4 @@
-// trade_range_cache (on by default; a small departure from the game: docs/tick.md «trade_range_cache»).
+// trade_range_cache (on by default; a small departure from the game: docs/PATCHES.md).
 //
 // CCountry::IsInTradeRange(country, province, threshold) (A: 0x140351FA0) answers yes at once for a province of the
 // capital's area (+0xE8); otherwise it scales the threshold by the country's range and runs GetTradingRangeTo, which

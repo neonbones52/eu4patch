@@ -1,4 +1,4 @@
-// modifiers_fast: two modifier primitives of the tick done faster with the same result, bit for bit (docs/tick.md).
+// modifiers_fast: two modifier primitives of the tick done faster with the same result, bit for bit (docs/PATCHES.md).
 //
 // CModifier::operator+=(this, const CModifier& src) (A: its assembly, 0x1408E9650). A CModifier keeps (type, value)
 // pairs; a dense one keeps type t at index t for t < 0x286 (_MODIFIER_NONE_ = 0x286 marks an empty slot), so a dense
@@ -343,13 +343,15 @@ void* hkAddAssign(void* dstV, const void* srcV) {
 // --- GetModifiers ----------------------------------------------------------------------------------------------------
 
 void* (*g_getOrig)(void*) = nullptr;
+std::atomic<bool> g_getOn{false}, g_getQuiet{false};   // getModifiersQuiet
 void* hkGetModifiers(void* ccd) {
     void* mine = static_cast<uint8_t*>(ccd) + addr::CCD_Modifiers;
     if (field<int32_t>(ccd, addr::CCD_Modifiers) == 1) {   // CALCULATING: the game decides (and logs if it is not us)
+        if (g_getQuiet.load(std::memory_order_relaxed)) return mine;
         inc(GetGame);
         return g_getOrig(ccd);
     }
-    if (g_verify) {
+    if (g_verify && !g_getQuiet.load(std::memory_order_relaxed)) {
         void* game = g_getOrig(ccd);
         inc(Checked);
         if (game != mine && g_mismatch.fetch_add(1) < 16) logf("modifiers_fast: GetModifiers DIFFERS");
@@ -582,6 +584,9 @@ void reportModifierDefs() {
     }
 }
 
+bool getModifiersHooked() { return g_getOn; }
+void getModifiersQuiet(bool quiet) { g_getQuiet = quiet; }
+
 bool installModifiersFast(bool verify, bool report) {
     g_verify = verify;
     g_report = g_report || report || verify;
@@ -589,7 +594,8 @@ bool installModifiersFast(bool verify, bool report) {
     g_newArr = reinterpret_cast<NewArrFn>(game::rva(addr::Operator_NewArray));
     logf("modifiers_fast: %s", g_avx2 ? "AVX2" : "SSE2");
     bool ok = hook(addr::Modifier_AddAssign, &hkAddAssign, &g_addOrig, "CModifier::operator+=");
-    ok &= hook(addr::CountryCachedData_GetModifiers, &hkGetModifiers, &g_getOrig, "CCountryCachedData::GetModifiers");
+    g_getOn = hook(addr::CountryCachedData_GetModifiers, &hkGetModifiers, &g_getOrig, "CCountryCachedData::GetModifiers");
+    ok &= g_getOn;
     ok &= installGetValue(verify, report);
     hookDayEnd();
     return ok;

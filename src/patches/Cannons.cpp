@@ -1,4 +1,4 @@
-// modifiers_fast, fleet cannons (the same answers as the game: docs/tick.md «Пушки флота»). Idea: Bellows'
+// modifiers_fast, fleet cannons (the same answers as the game: docs/PATCHES.md). Idea: Bellows'
 // cannon_merge (MIT); the code is ours.
 //
 // CUnit::GetTotalNumOfCannons(unit) (A: 0x140D52DB0) sums CShip::GetCannons over the fleet's ships (unit +0x30..+0x38).

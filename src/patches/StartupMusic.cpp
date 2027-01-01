@@ -1,4 +1,4 @@
-// startup_music: the music files' metadata read on worker threads while the main thread goes on. docs/startup.md.
+// startup_music: the music files' metadata read on worker threads while the main thread goes on. docs/PATCHES.md.
 //
 // For every music asset AudioMusicCreate makes the entity and then calls AudioMusicOpen(desc, true): it reads the whole
 // .ogg into memory (from a DLC zip: inflating it - 600 MB on GOG, 3.3 GB with the Steam copy's language-lesson DLCs),

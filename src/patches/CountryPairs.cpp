@@ -1,5 +1,4 @@
-// modifiers_fast, the monthly country x country loops (the same effects as the game: docs/tick.md «Месячные
-// пары»). Idea: Bellows' month_loops / relation_month (MIT); the code is ours.
+// modifiers_fast, the monthly country x country loops (the same effects as the game: docs/PATCHES.md). Idea: Bellows' month_loops / relation_month (MIT); the code is ours.
 //
 // CCountry::MonthlyUpdateSerial (A: 0x1402F3670) has two loops over all ~1380 tags for each of ~660 live countries:
 // (1) 0x1402F3EA9..0x1402F4055: for each C of the game state's all-countries vector (+0x1CE8) that IsReal and is not
@@ -527,6 +526,11 @@ void onDayEnd(int64_t) {
 }
 
 } // namespace
+
+void countryPairsNewPass() {
+    g_pass.date = -1;
+    g_v.me = nullptr;
+}
 
 bool installCountryPairs(bool verify, bool report) {
     if (!addr::MUS_PairsLoop || !addr::MUS_RowsLoop || !addr::DiploView_UpdateDiplomaticInformation) {

@@ -1,4 +1,4 @@
-// saves, save_wake (the game's work unchanged: docs/saves.md «save_wake»). Idea: Bellows' save_wake (MIT);
+// saves, save_wake (the game's work unchanged: docs/PATCHES.md). Idea: Bellows' save_wake (MIT);
 // the code is ours.
 //
 // While the main thread saves (RunSaveGameTask), loads (RunLoadGameTask), rebuilds its cached data

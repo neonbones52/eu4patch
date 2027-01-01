@@ -52,7 +52,7 @@ DWORD WINAPI initThread(LPVOID) {
         return 0;
     }
     if (!hookInit()) return 0;
-    bool ok = true;
+    bool ok = patches::installDiplomacyClearFix();
     logf("patch startup: %s%s", cfg.startup ? "on" : "off", cfg.startup && cfg.startupVerify ? " (verify)" : "");
     if (cfg.startup) {   // first: the game is still starting
         ok &= patches::installStartup();
@@ -75,6 +75,15 @@ DWORD WINAPI initThread(LPVOID) {
     if (cfg.estatesMonthlyValidity) ok &= patches::installEstatesMonthlyValidity();
     logf("patch monthly_skip_dead_tags: %s", cfg.monthlySkipDeadTags ? "on" : "off");
     if (cfg.monthlySkipDeadTags) ok &= patches::installMonthlySkipDeadTags();
+    logf("patch work_spread: %s%s", cfg.workSpread ? "on" : "off", cfg.workSpread && cfg.tickVerify ? " (verify)" : "");
+    if (cfg.workSpread) {
+        ok &= patches::installMonthlySpread(cfg.measure);
+        ok &= patches::installProvinceParallel(cfg.tickVerify, cfg.measure);
+        ok &= patches::installCountryParallel(cfg.tickVerify, cfg.measure);
+        ok &= patches::installArmyPass(cfg.tickVerify, cfg.measure);
+        ok &= patches::installArmyPowerWeekly(cfg.measure);
+        ok &= patches::installWarDaysSpread(cfg.measure);
+    }
     logf("patch saves: %s%s", cfg.saves ? "on" : "off", cfg.saves && cfg.savesVerify ? " (verify)" : "");
     if (cfg.saves) {
         ok &= patches::installSaveZip(cfg.savesVerify);

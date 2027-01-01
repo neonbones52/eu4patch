@@ -18,7 +18,7 @@ const char* const kIdNames[kIdCount] = {"day",          "daily",          "seria
                                         "provinces",    "monthly",        "framesMain",    "framesInDay",
                                         "extraDays",    "dpfNoAdvance",   "tradSuppressed", "tradOwnRecalc",
                                         "tradGameRecalc", "diploSkipped", "diploRun",
-                                        "estatesSkipped", "deadSkipped"};
+                                        "estatesSkipped", "deadSkipped", "monthlySpread"};
 
 int64_t now() {
     LARGE_INTEGER t;

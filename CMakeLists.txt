@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(EU4Perf VERSION 1.0.6 LANGUAGES CXX)
+project(EU4Perf VERSION 1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,13 +35,22 @@ add_library(eu4perf SHARED
     src/Tick.cpp
     src/CountryHooks.h
     src/CountryHooks.cpp
+    src/SessionHooks.h
+    src/SessionHooks.cpp
     src/patches/Patches.h
+    src/patches/DiplomacyClear.cpp
     src/patches/Tradition.cpp
     src/patches/FrameInterval.cpp
     src/patches/DaysPerFrame.cpp
     src/patches/DiplomacyChange.cpp
     src/patches/Estates.cpp
     src/patches/DeadTags.cpp
+    src/patches/MonthlySpread.cpp
+    src/patches/ProvinceParallel.cpp
+    src/patches/CountryParallel.cpp
+    src/patches/ArmyPass.cpp
+    src/patches/ArmyPower.cpp
+    src/patches/WarDays.cpp
     src/patches/Heap.cpp
     src/patches/Prefetch.cpp
     src/patches/Startup.cpp

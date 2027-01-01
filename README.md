@@ -1,31 +1,35 @@
 # EU4Perf
 
 A `version.dll` that makes **Europa Universalis IV 1.37.5** faster: the game tick, start-up, autosaves. Put it with `EU4Perf.ini` next to
-`eu4.exe`; delete it to get vanilla back. No game files are changed. Tested on GOG and Steam.
+`eu4.exe`; delete it to get vanilla back. No game files are changed. Tested on GOG and Steam; confirmed working on Epic Games by a player (1.0.6).
 
-**1.0.6 ships with everything on**; every patch has its own switch in `EU4Perf.ini`.
+**1.1 ships with everything on**; every patch has its own switch in `EU4Perf.ini`.
 
 ## Speed
 
 Game days per second, observer mode, new game 1444, speed 5, averaged over 1445–1448:
 
-| CPU | vanilla | EU4Perf 1.0.5 | EU4Perf 1.0.6 |
-|---|---|---|---|
-| Intel i5-9400F | 8.8 | 15.8 (1.79×, +7.0) | **16.4** (1.87×, +7.6) |
-| AMD Ryzen 7 9800X3D | 21.6 | 35.0 (1.62×, +13.4) | TBA |
+| CPU | vanilla | EU4Perf 1.0.5 | EU4Perf 1.0.6 | EU4Perf 1.1 |
+|---|---|---|---|---|
+| Intel i5-9400F | 8.8 | 15.8 (1.79×, +7.0) | 16.4 (1.87×, +7.6) | **17.0–17.4** (1.9–2.0×, +8.2…8.6) |
+| AMD Ryzen 7 9800X3D | 21.6 | 35.0 (1.62×, +13.4) | TBA | TBA |
 
-Default settings; the i5 row is three runs back to back in one session. 
+Default settings; on the i5 vanilla, 1.0.5 and 1.0.6 were run back to back in one session, 1.1 in later ones.
+**The monthly freeze is nearly gone:** the longest day of a month is 80 ms instead of 354 (1.0.6, median), the longest
+day of a 4-year game 115–170 ms instead of 378.
 Also: start-up old SATA SSD 26 → 13 s, old HDD 33 → 18 s;
-autosave stutter 0.97 → 0.46 s; month-change freeze 644 → 319 ms.
+autosave stutter 0.97 → 0.46 s.
 Speeds 1–4 are capped by the game's timer, yet still feel much smoother. Method and how
 to measure your machine: [docs/MEASURING.md][measuring].
 
-## New in 1.0.6
+## New in 1.1
 
-- `modifiers_fast`, bit for bit: fleet cannons, monthly country × country passes, province modifiers reset in place.
-  +0.67 days/s over 1.0.5 on the i5 (×1.04), month-change freeze 392 → 319 ms. The first two are ideas of
-  [Bellows](https://github.com/happy-dwarf-team/bellows), thanks!
-- `heap=mimalloc_fixed` for crashes on loading a second save with many mods ([Troubleshooting](#troubleshooting)).
+- **Fixed: a crash on loading a save while a game is running** ([#4](https://github.com/neonbones52/eu4patch/issues/4)).
+  It happened when an overlord subsidised its own subject: a bug of the game that mimalloc brings to light. Always on.
+  [Why](https://github.com/neonbones52/eu4patch/blob/main/docs/PATCHES.md#the-crash-when-a-session-ends).
+- **`work_spread`**: the monthly update of countries and provinces is spread over the month instead of freezing the game
+  on the 1st; their modifiers and the armies' attrition and threat map are worked out on all cores; big wars start
+  without a stutter. A departure from vanilla, see [Settings](#settings).
 
 Earlier versions: [releases](https://github.com/neonbones52/eu4patch/releases).
 
@@ -64,6 +68,7 @@ Earlier versions: [releases](https://github.com/neonbones52/eu4patch/releases).
 | [`modifiers_fast`][p-mf] | `1` (`0`) | Faster modifiers, army searches, trade nodes, fleet cannons, country pairs, province modifiers | −2.5 ms/day (cannons, pairs, provinces) | exact |
 | [`knowledge_index`][p-ki] | `1` (`0`) | The daily "what do I know about others" pass reads indexes | −1.8 ms/day | exact |
 | [`parfor_pool`][p-pp] | `1` (`0`) | The day's parallel loops on EU4Perf's own threads | −1.6 ms/day | exact |
+| [`work_spread`][p-ws] | `1` (`0`) | The monthly update spread over the month, more of it and the army pass on all cores | longest day of a month 354 → 80 ms, +0.6…0.9 days/s | AI countries and provinces get their monthly update on a day of their own, yours on the 1st; details in the link |
 | [`prefetch`][p-pre] | `1` (`0`) | A helper thread prefetches the next countries | ~1% | exact |
 | [`startup`][p-st] | `1` (`0`) | The same loading with less work | menu 26 → 13 s | missing modifier pictures not logged |
 | [`saves`][p-sv] | `1` (`0`) | Parallel save compression, faster loading | autosave 0.97 → 0.46 s | .eu4 bytes differ, content the same |
@@ -77,11 +82,12 @@ Single player only. Most patches switch off in multiplayer, but `tradition_refre
 
 ## Troubleshooting
 
-- **A crash** (e.g. loading a second save with many mods): try `heap=mimalloc_fixed`, if it doesn't help set it to
-  `heap=game` (game's default). Crashes with `heap=game` too are not the heap's: open an issue with the folder from
+- **A crash on loading a save while another game is running:** fixed in 1.1 for games with a subsidised subject, update.
+- **Any other crash:** try `heap=mimalloc_fixed`, if it doesn't help set it to `heap=game` (game's default). Crashes with `heap=game` too are not the heap's: open an issue with the folder from
   `Documents\Paradox Interactive\Europa Universalis IV\crashes\`. [Why](https://github.com/neonbones52/eu4patch/blob/main/docs/PATCHES.md#heap).
-- **Not installed?** `EU4Perf.log` says why. Only 1.37.5: the DLL finds 150 places in `eu4.exe` by byte signatures;
-  if one is missing, the game runs as vanilla.
+- **Not installed?** `EU4Perf.log` says why. Only 1.37.5: the DLL finds 183 places in `eu4.exe` by byte signatures;
+  if one is missing, the game runs as vanilla (on other builds than GOG and Steam the new ones of 1.1 may be missing:
+  then only their patch stays off).
 - With `days_per_frame` > 1, take screenshots while paused.
 
 ## Tested
@@ -89,6 +95,10 @@ Single player only. Most patches switch off in multiplayer, but `tradition_refre
 Observer games and campaigns (Muscovy, Kazan to 1482, Crimea to 1577, ironman on GOG and Steam) play like vanilla. **Ironman and achievements
 work.** Saves load in vanilla and [pdx.tools](https://pdx.tools). Exact patches were checked call by call against the
 game's own code on GOG and Steam: no difference.
+
+`work_spread` was played on GOG only so far. For Steam, the functions it touches and the ~1900 they call were compared
+with GOG's instruction by instruction: the same, but for message windows and a few shifted interface fields. If something
+looks wrong, set `work_spread=0` and open an issue.
 
 ## Building from source
 
@@ -104,7 +114,8 @@ GPL-3.0 since 1.0.4 ([LICENSE](LICENSE)); 1.0.0–1.0.3 stay under MIT. Third-pa
 Thanks to [nsYW](https://github.com/nsYW)'s [EU4 Performance Accelerator](https://github.com/nsYW/EU4-Perf-Accelerator)
 (start-up, save and tick ideas; its script expander and PhysFS lookup cache in `third_party/nsyw/`) and to the Happy
 Dwarf Team's [Bellows](https://github.com/happy-dwarf-team/bellows) (`knowledge_index` in `third_party/bellows/`, and
-the ideas of several other patches). What comes from where: [docs/PATCHES.md][patches].
+the ideas of several other patches). Some ideas of `work_spread` come from Pannoniae's EU4EX; the code is EU4Perf's own.
+What comes from where: [docs/PATCHES.md][patches].
 
 Not affiliated with or endorsed by Paradox Interactive. Europa Universalis is a trademark of Paradox Interactive AB.
 
@@ -121,6 +132,7 @@ Not affiliated with or endorsed by Paradox Interactive. Europa Universalis is a 
 [p-mf]: https://github.com/neonbones52/eu4patch/blob/main/docs/PATCHES.md#modifiers_fast
 [p-ki]: https://github.com/neonbones52/eu4patch/blob/main/docs/PATCHES.md#knowledge_index
 [p-pp]: https://github.com/neonbones52/eu4patch/blob/main/docs/PATCHES.md#parfor_pool
+[p-ws]: https://github.com/neonbones52/eu4patch/blob/main/docs/PATCHES.md#work_spread
 [p-pre]: https://github.com/neonbones52/eu4patch/blob/main/docs/PATCHES.md#prefetch
 [p-st]: https://github.com/neonbones52/eu4patch/blob/main/docs/PATCHES.md#startup
 [p-sv]: https://github.com/neonbones52/eu4patch/blob/main/docs/PATCHES.md#saves

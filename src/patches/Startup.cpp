@@ -1,4 +1,4 @@
-// startup: the game's start-up (double click to main menu) without changing what it loads. docs/startup.md.
+// startup: the game's start-up (double click to main menu) without changing what it loads. docs/PATCHES.md.
 //
 // 1. The file checksum waits until the databases are loaded. CCreateChecksumTask (a worker thread) runs
 //    CVersion::SetupFromManifestFile: it opens, reads and hashes every file of checksum_manifest.txt, in parallel with

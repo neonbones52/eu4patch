@@ -1,4 +1,4 @@
-// parfor_pool (the same items, run by other threads: docs/tick.md «parfor_pool»). Idea and protocol: Bellows'
+// parfor_pool (the same items, run by other threads: docs/PATCHES.md). Idea and protocol: Bellows'
 // parfor_pool (MIT); the code is ours.
 //
 // The game's parallel loops (ParallelFor3/5 and a few more) build a local CPdxWorkSet with behaviour 2 (TryStealSpin),
@@ -248,6 +248,16 @@ void callItem(void* context, int32_t i, volatile long* abort) {
     c->fn(c->impl, &index, &flag);
 }
 
+int workerCount();
+Pool* pool() {
+    if (!g_nsPerTick) g_nsPerTick = measure::msPerTick() * 1e6;
+    if (!g_pool) {
+        g_pool = new (std::nothrow) Pool(workerCount(), static_cast<int64_t>(kSpinUs * 1000.0 / g_nsPerTick));
+        if (g_pool) logf("parfor_pool: %d worker threads", g_pool->workers());
+    }
+    return g_pool;
+}
+
 int workerCount() {
     DWORD_PTR process = 0, system = 0;
     if (!GetProcessAffinityMask(GetCurrentProcess(), &process, &system) || !process) return 0;
@@ -255,10 +265,7 @@ int workerCount() {
 }
 
 void runLoop(void* ws, int32_t start, int32_t count, void* itemImpl, Site* s) {
-    if (!g_pool) {
-        g_pool = new (std::nothrow) Pool(workerCount(), static_cast<int64_t>(kSpinUs * 1000.0 / g_nsPerTick));
-        if (g_pool) logf("parfor_pool: %d worker threads", g_pool->workers());
-    }
+    pool();
     const int workers = g_pool ? g_pool->workers() : 0;
     bool inlined = workers <= 0 || count <= 1;
     int32_t chunk = 1;
@@ -370,6 +377,26 @@ void onDayEnd(int64_t) {
 }
 
 } // namespace
+
+int64_t poolRun(int32_t count, void (*item)(void*, int32_t), void* context) {
+    struct Items {
+        void (*item)(void*, int32_t);
+        void* context;
+    } items{item, context};
+    Pool* p = pool();
+    const int64_t t0 = now();
+    if (!p || p->workers() <= 0 || t_inLoop) {
+        for (int32_t i = 0; i < count; ++i) item(context, i);
+        return now() - t0;
+    }
+    t_inLoop = true;
+    const RunResult r = p->run(count, 1, [](void* c, int32_t i, volatile long*) {
+        const auto* it = static_cast<const Items*>(c);
+        it->item(it->context, i);
+    }, &items);
+    t_inLoop = false;
+    return r.busy;
+}
 
 bool installParforPool(bool verify, bool report) {
     if (!addr::WorkSet_Start || !addr::WorkSet_SpinTryStealWait) {

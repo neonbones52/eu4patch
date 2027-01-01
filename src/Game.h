@@ -84,6 +84,48 @@ inline uint64_t Country_HasEstate = 0;           // bool (this, const CEstateTyp
 // dead tags included; the parallel monthly loops go over _ActiveCountries only (B).
 inline uint64_t Country_MonthlyUpdateSerial = 0;
 inline uint64_t Ret_MonthlyUpdate_CountrySerial = 0;   // after the call at 0x14075CF03 (A)
+// monthly_spread (patches/MonthlySpread.cpp), A: the assembly of CGameState::MonthlyUpdate (docs/PATCHES.md).
+inline constexpr uint32_t GS_UsedProvinces = 0x1CD0;     // CPdxArray<CProvince*>: vtable, data +8, capacity, size +0x14
+inline constexpr uint32_t GS_AllCountries = 0x1CE8;      // CArray<CCountry*>: first, last; entry 0 is "---"
+inline constexpr uint32_t GS_ActiveCountries = 0x1D00;   // CPdxArray<CCountry*>
+inline constexpr uint32_t GS_Controllers = 0x1D48;       // std::vector<int> by country index, 0 = AI (IsControllerAI)
+inline constexpr uint32_t GS_StartDate = 0x1DF4;         // the date InitializeNewGame starts from; in the save (B)
+inline constexpr uint32_t P_Id = 0x20;                   // CProvince
+inline constexpr uint32_t P_Owner = 0x468;               // CCountryTag; the top byte 0 = nobody
+// The game's ParallelFor3 instances, void (CPdxArray*, functor*): they read the array's data and size only.
+inline uint64_t Par_ProvinceMonthly = 0;       // CProvince::MonthlyUpdateOnlyChangeSafePrivateAndCache
+inline uint64_t Par_CountryMonthly = 0;        // CCountry::MonthlyUpdateOnlyChangeSafePrivateAndCache; its functor holds
+                                               // int** : 1000 random numbers, each country reads two by its own index
+inline uint64_t Par_CountryFavors = 0;         // CCountry::UpdateFavors
+inline uint64_t Par_CountryPowerBalance = 0;   // CAIStrategy::RecalcPowerBalanceThreatSafePrivateAndCache
+inline uint64_t Province_MonthlyUpdateSerial = 0;   // void (CProvince*), called by MonthlyUpdate only
+inline uint64_t Random_GetIntegersForMacro = 0;     // void (const char* file, int line, int* out): 1000 numbers
+// province_modifiers_parallel (patches/ProvinceParallel.cpp, GOG), A: the assembly of CProvince::MonthlyUpdateSerial (after
+// the prologue; mov rcx, r13 of the CalculateModifier call; after the call) and of CalcGreatProjectModifiers 0x14095D220
+inline uint64_t MPS_Start = 0, MPS_Modifiers = 0, MPS_AfterModifiers = 0;
+inline uint64_t GreatProject_UpdateCachedData = 0;   // void (CGreatProject*)
+// country_modifiers_parallel (patches/CountryParallel.cpp, GOG), A: the assembly of CCountry::MonthlyUpdateSerial (after the
+// prologue; mov rcx, r12 of the CalculateModifier call; after the call; the epilogue)
+inline uint64_t MUC_Start = 0, MUC_Modifiers = 0, MUC_AfterModifiers = 0, MUC_Epilogue = 0;
+// army_pass_parallel (patches/ArmyPass.cpp, GOG), A: the assembly of CArmy::DailyUpdate, CGameState::DailyUpdate and
+// CAIThreatEvaluation::UpdateArmy
+inline uint64_t ADU_Attrition = 0, ADU_Epilogue = 0;     // CArmy::DailyUpdate: before the attrition; the epilogue
+inline constexpr uint32_t kArmyDailyUpdateToAttrition = 0x124;   // from the function to ADU_Attrition
+inline uint64_t DU_CountriesDone = 0;                    // CGameState::DailyUpdate: after DailyUpdateSerialCountry
+inline uint64_t TE_Entry = 0, TE_EntryDone = 0;          // UpdateArmy: an entry goes into a province's vector; after it
+inline uint64_t Army_GetAttritionLevel = 0;              // int* (this, int* out, CString*, CString*, CProvince*, int)
+inline uint64_t TE_UpdateArmy = 0;                       // (CAIThreatEvaluation*, const CArmy*)
+inline uint64_t TE_VersionEmplace = 0;                   // {node*, bool added}* (table, out, const CID*)
+inline uint64_t TE_EntryGrow = 0;                        // std::vector::_Emplace_reallocate(this, where, const T&), 16 B
+inline uint64_t TE_Instance = 0;                         // CAIThreatEvaluation, the object itself
+inline uint64_t Date_GetYear = 0, Date_GetDayOfYear = 0; // int (const CGregorianDate*)
+inline constexpr uint32_t GS_pProvinces = 0x1CA8;        // CProvince[], by id
+inline constexpr uint32_t GS_pGreatProjects = 0x25B0;    // CGreatProjectManager*: CPdxArray<CGreatProject> at +0x50
+inline constexpr uint32_t GPM_pProjects = 0x58, GPM_nProjects = 0x64;
+inline constexpr uint32_t GP_ProvinceId = 0x5E0;         // int, 0 = not in the game (ExistsInGame)
+inline constexpr uint32_t kGreatProjectSize = 0x5E8, kProvinceSize = 0x2E10;
+inline constexpr uint32_t P_Template = 0x28, Template_pArea = 0x40, Area_pRegion = 0x18;
+inline constexpr uint32_t CDB_pCountries = 0x118;        // CCountryDataBase: CCountry*[], by tag index
 
 // The daily serial country loop (A): DailyUpdateSerialCountry goes over _ActiveCountries (CPdxArray: data, int size).
 inline constexpr uint32_t GS_ActiveCountries_pData = 0x1D08;
@@ -91,7 +133,7 @@ inline constexpr uint32_t GS_ActiveCountries_nSize = 0x1D14;
 inline uint64_t Ret_DailyUpdateSerialCountry_Country = 0;   // after the call at 0x14075A3CB (A)
 inline constexpr uint32_t kCountrySize = 39800;              // sizeof(CCountry) (Ghidra layout)
 
-// Start-up (patches/Startup.cpp, docs/startup.md).
+// Start-up (patches/Startup.cpp, docs/PATCHES.md).
 // Music assets (patches/StartupMusic.cpp), A: AudioMusicCreate's code around the call.
 inline uint64_t LoadAssetsAudio = 0;           // NAssetFactoryAudio::LoadAssetsAudio, main thread, before loading
 inline uint64_t AudioMusicOpen = 0;            // OggVorbis_File* (SMusicDesc*, bool inMemory)
@@ -134,7 +176,7 @@ inline uint64_t Physfs_WinErrMap = 0;        // int (DWORD win32 error): PHYSFS_
 inline uint64_t Mtx_lock = 0;     // int _Mtx_lock(_Mtx_t), the static CRT's (Ghidra name)
 inline uint64_t Mtx_unlock = 0;   // int _Mtx_unlock(_Mtx_t)
 
-// Saves (docs/saves.md), B: decompilation. An autosave: CInGameIdler -> HandleAutosave -> SaveHelper_Autosave ->
+// Saves (docs/PATCHES.md), B: decompilation. An autosave: CInGameIdler -> HandleAutosave -> SaveHelper_Autosave ->
 // (ironman) HandleIronmanSave -> HandleLocalIronmanSave -> SaveHelper_Save -> DoLocalIronmanSave -> GameState_Save ->
 // CSaveGameWriter::RunSaveGameTask -> GameStateSaveTask_Run, all on the main thread: SaveToSaveGame three times
 // (gamestate, meta, ai) into memory files, a CZipArchive in memory (AddFile / WriteDeflateCompressed, zlib 1.2.3
@@ -184,11 +226,19 @@ inline constexpr uint32_t Writer_bBinary = 0x18;
 inline constexpr uint32_t kWriterSize = 0x20;
 inline constexpr uint32_t FileVt_Length = 0x88;   // CFile vtable: int (this), the file's length (A: WriteDeflateCompressed)
 
-// Tick (docs/tick.md): patches/Modifiers.cpp and knowledge_index. B: decompilation of the GOG build; the
+// Tick (docs/PATCHES.md): patches/Modifiers.cpp and knowledge_index. B: decompilation of the GOG build; the
 // Steam functions are the same instruction for instruction (checked 2026-12-06).
 inline uint64_t Country_RefreshKnowledge = 0;         // void (this, const char* fileline): rebuilds what the country
                                                       // knows (neighbours, allies, spy networks, ...)
 inline uint64_t Country_UpdateOpinionCachePair = 0;   // void (this, CCountryTag by value, bool): one entry
+inline uint64_t Country_UpdateOpinionCacheAll = 0;    // void (this, bool): the whole row
+inline uint64_t CB_UpdateIfNeeded = 0;      // bool CCountryCasusBellis::UpdateCasusBellisIfNeeded(this, fileline)
+inline uint64_t Country_CalculateArmyPower = 0;       // fixed_point CCountryCachedData:: (this, bool)
+inline uint64_t Country_CalculateMilitaryPower = 0;   // the same
+// army_power_weekly (patches/ArmyPower.cpp, GOG): the block of the three powers in DailyUpdateSerial and what follows it
+inline uint64_t DUS_Power = 0, DUS_PowerDone = 0;
+
+inline uint64_t Diplomacy_Clear = 0;   // void CDiplomacy::Clear(this): when a session ends
 inline uint64_t Modifier_AddAssign = 0;     // CModifier& CModifier::operator+=(this, const CModifier&) (A)
 inline uint64_t Modifier_GetValue = 0;      // int* CModifier::GetValue(this, int* out, ModifierType) (A)
 inline uint64_t Operator_NewArray = 0;      // void* operator new[](size_t), the game's (A: operator+= grows with it)
@@ -208,7 +258,7 @@ inline constexpr uint32_t Mod_nCapacity = 0x60;
 inline constexpr uint32_t Mod_nSize = 0x64;
 inline constexpr int32_t kModNone = 0x286;                // _MODIFIER_NONE_: skipped by operator+=
 
-// knowledge_index (third_party/bellows/src/modules/knowledge_index.cpp, docs/tick.md «knowledge_index»)
+// knowledge_index (third_party/bellows/src/modules/knowledge_index.cpp, docs/PATCHES.md)
 // (SigTable.inc: 0 on other builds). A: the bytes are the ones Bellows pinned by SHA-256 in its symbols.toml; names
 // from the pdb.
 inline uint64_t Country_CalculateIsFriend = 0;   // bool (this, CCountry* other, CCountryTag by value, CString*)
@@ -220,7 +270,7 @@ inline uint64_t Province_SetCulture = 0;         // void (this, CCulture*, bool,
 inline uint64_t Province_SetOwner = 0;           // void (this, SSetOwnerParameters*)
 inline uint64_t GameState_ChangeTags = 0;        // void (CGameState*, CCountryTag*, CCountryTag*)
 inline uint64_t InGameIdler_InitGameData = 0;    // void (CInGameIdler*): after every load and for a new game
-// Instructions inside RefreshKnowledge (A: docs/tick.md): the loop's head, a pair's body, the walk over C's provinces,
+// Instructions inside RefreshKnowledge (A: docs/PATCHES.md): the loop's head, a pair's body, the walk over C's provinces,
 // the walk's end (writes the row's +0x45 from r15b, cl, r8b, r9b), after the loop.
 inline uint64_t RK_LoopHead = 0, RK_Pair = 0, RK_Walk = 0, RK_WalkEnd = 0, RK_PairsDone = 0;
 inline uint64_t RebelIndex = 0, PirateIndex = 0, NativesIndex = 0;   // int: country indexes the loop's filter skips
@@ -328,5 +378,6 @@ int32_t currentDate();        // 0 outside a game
 // For patches that change what the game computes: true when such a patch must leave the game alone (no game, a save
 // is loading, no graphics owner yet, or multiplayer with other players).
 bool keepVanilla();
+bool isAI(uint64_t tag);      // CGameState::IsControllerAI (A: 0x14075BCD0): no list of controllers means "not AI"
 
 } // namespace perf::game

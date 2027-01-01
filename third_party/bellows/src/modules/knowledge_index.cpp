@@ -5,13 +5,13 @@
 //   MinHook for the function hooks (RefreshKnowledge through CountryHooks), src/MidHook for
 //   the sites inside RefreshKnowledge, EU4Perf's log and a line per game month instead of the counters file.
 // - The sampled check of every 256th refresh in "on", and turning a part off for good after a difference, are removed
-//   (the user's decision 2026-12-07: small differences from the game are allowed, no rollback). "verify" (tick_verify=1)
+//   (small differences from the game are allowed, no rollback). "verify" (tick_verify=1)
 //   lets the game run everything and counts the differences of the bits and of the bodies (no whole-country compare,
 //   no check of the loop site).
 // - The save reader's hook is gone (EU4Perf's save_timing hooks the same function): a refresh while
 //   CCurrentGameState::_pSaveGameLoader is set, or in multiplayer with other players (game::keepVanilla), is the game's
 //   and marks the index for a rebuild; InitGameData, which follows every load, renews the session as before.
-// Addresses in the comments below are Bellows' (the Steam build); the GOG ones are in SigTable.inc and docs/tick.md.
+// Addresses in the comments below are Bellows' (the Steam build); the GOG ones are in SigTable.inc and docs/PATCHES.md.
 //
 // knowledge_index: the four per-pair bits of a country's daily knowledge refresh from indexes, and the pair's body
 // skipped where all of its branches are shut.
@@ -58,6 +58,7 @@
 #include "Hook.h"
 #include "Log.h"
 #include "MidHook.h"
+#include "SessionHooks.h"
 #include "Tick.h"
 #include "measure/Counters.h"
 #include "modules/knowledge_index_core.hpp"
@@ -72,7 +73,7 @@ using ki::Load;
 
 // Offsets (A: the values Bellows reads from its pinned bytes of RefreshKnowledge, IsAdjacentToEmpireProvince,
 // ValidateCoreAndClaimProvinces, the map's province lookup, CheckDiplomacyChange and UpdateTruce; the GOG bytes are
-// the same, SHA-256, docs/tick.md «knowledge_index»).
+// the same, SHA-256, docs/PATCHES.md).
 struct Offsets {
     std::size_t religion = 0xF30, papacy = 0x578, rows = 0x1510, rowsEnd = 0x1518, capital = 0x14B0, rowFlags = 0x46;
     std::size_t atWar = 0x289B, warSet = 0x15B8, subsidyList = 0x1608, subsidyCount = 0x1614, list1590 = 0x1590;
@@ -107,7 +108,6 @@ using OpinionFn = void (*)(void*, std::uint64_t, unsigned char);
 void (*g_setCulture)(void*, const void*, bool, bool) = nullptr;
 void (*g_setOwner)(void*, const void*) = nullptr;
 void (*g_changeTags)(void*, void*, void*) = nullptr;
-void (*g_initGame)(void*) = nullptr;
 TopOverlordFn g_topOverlord = nullptr;
 OverseasFn g_overseas = nullptr;
 AdjacentFn g_adjacent = nullptr;
@@ -920,11 +920,12 @@ void TagsDetour(void* state, void* first, void* second) {
 }
 
 // The game data setup (after every load and for a new game): its refreshes are the game's, the index is rebuilt after.
-void InitDetour(void* idler) {
+void InitBefore() {
     inc(InitCalls);
     Renew();
     InterlockedIncrement(&g_mutating);
-    g_initGame(idler);
+}
+void InitAfter() {
     Renew();
     InterlockedDecrement(&g_mutating);
 }
@@ -1005,8 +1006,8 @@ bool installKnowledgeIndex(bool verify, bool report) {
     bool ok = hook(addr::Province_SetCulture, &CultureDetour, &g_setCulture, "CProvince::SetCulture");
     ok &= hook(addr::Province_SetOwner, &OwnerDetour, &g_setOwner, "CProvince::SetOwner");
     ok &= hook(addr::GameState_ChangeTags, &TagsDetour, &g_changeTags, "CGameState::ChangeTags");
-    ok &= hook(addr::InGameIdler_InitGameData, &InitDetour, &g_initGame, "CInGameIdler::InitGameData");
-    // The sites (A: docs/tick.md «knowledge_index»): whole instructions, position independent, nothing jumps inside.
+    ok &= session::onInitGameData(&InitBefore, &InitAfter);
+    // The sites (A: docs/PATCHES.md): whole instructions, position independent, nothing jumps inside.
     static constexpr uint8_t kLoop[8] = {0x4C, 0x8B, 0x26, 0x4C, 0x89, 0x64, 0x24, 0x40};   // mov r12,[rsi]; mov [rsp+40],r12
     static constexpr uint8_t kPair[5] = {0x41, 0xF6, 0x45, 0x46, 0x02};                     // test byte [r13+46], 2
     static constexpr uint8_t kWalk[5] = {0x45, 0x32, 0xFF, 0x32, 0xC9};                     // xor r15b,r15b; xor cl,cl

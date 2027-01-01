@@ -1,4 +1,4 @@
-// modifiers_fast, army searches (the idea from Bellows' army_search_memo, MIT; docs/tick.md «army_search_memo»).
+// modifiers_fast, army searches (the idea from Bellows' army_search_memo, MIT; docs/PATCHES.md).
 //
 // The AI's daily target search of an army (CArmyTargetSearch::FindNextTarget), a unit's path search (CPathFind::Find)
 // and the listing of a unit's moves from a province (CNeighborFinder::FindValidNeighborsAndTravelTime) price every move

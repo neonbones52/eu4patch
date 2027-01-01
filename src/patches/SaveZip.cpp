@@ -1,5 +1,5 @@
 // saves (save_zip part): a save's zip entries compressed in parallel by zlib-ng; save loading inflated by libdeflate.
-// docs/saves.md.
+// docs/PATCHES.md.
 //
 // Compression. CZipArchive::WriteDeflateCompressed(this, src, scratch, scratchSize, crc*, level) reads the whole src
 // file from its start (seek/read through src's vtable), deflates it raw (zlib 1.2.3, windowBits -15) at the given
@@ -9,8 +9,8 @@
 // same with the src cut into 1 MiB chunks deflated on worker threads, pigz style: each chunk primed with the 32 KiB
 // before it as the dictionary and ended with a sync flush (the last one finishes the stream), so the chunks' outputs
 // put one after another are one valid raw deflate stream of src. The CRC-32 is libdeflate's. The compressed bytes
-// differ from the game's (another deflate implementation and chunking); what they inflate to is the same - the user's
-// decision, 2026-12-06: acceptable with the checks below. saves_verify=1: the game's own function writes the archive
+// differ from the game's (another deflate implementation and chunking); what they inflate to is the same.
+// saves_verify=1: the game's own function writes the archive
 // (the save stays the game's) and the patch's stream is made too, inflated by libdeflate and compared with src, its
 // CRC with the game's. The idea of a parallel deflate of the save is EU4 Performance Accelerator's (nsYW,
 // Hook_DeflateStream); this code is EU4Perf's.

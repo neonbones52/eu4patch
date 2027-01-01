@@ -13,6 +13,9 @@ using MonthlyFn = bool (*)(void* country, void* ret);   // true: skip the game's
 
 bool onDaily(DailyFn f);
 bool onMonthly(MonthlyFn f);
+// The game's MonthlyUpdateSerial without the subscribers: the second half of an update they have already seen
+// (country_modifiers_parallel). The hook must be in.
+void monthlyAgain(void* country, bool a, bool b);
 
 // CalculateModifier(country, fileline, bool): `before` runs before the game's function, `after` (may be null) after it.
 using CalcBeforeFn = void (*)(void* country, const char* fileline);

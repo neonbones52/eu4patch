@@ -116,8 +116,25 @@ no free large page) `mimalloc_large` runs exactly as `mimalloc`, and the log say
 ones in mimalloc. The game reads some big arrays without a bounds check: a mod's province id beyond the map, for
 example, makes it read past the end of the province array. In the Windows heap such a read lands in other allocated
 memory and goes unnoticed, as in vanilla; in mimalloc a big block can end right at reserved but uncommitted memory, and
-the same read crashes every time ([Bellows](https://github.com/happy-dwarf-team/bellows) found this with a mod). A
-crash on loading a second save, reported with many mods and DLC and not reproduced here, went away with this mode.
+the same read crashes every time ([Bellows](https://github.com/happy-dwarf-team/bellows) found this with a mod).
+
+### The crash when a session ends
+
+Before 1.1 the game could crash on loading a save while another game was running, with every `heap` but `game`
+(issue #4). It is a use after free in the game:
+
+- When a session ends, `CDiplomacy::Clear` goes through each country's list of relations: it takes a relation and **the
+  next node of the list**, disables the relation (which takes its node out of the list and frees it), deletes it and goes
+  on with the node it took.
+- Disabling a dependency (a vassal, a union…) also disables the subsidies between the two countries. If the overlord
+  subsidises its subject and the subsidy stands right after the dependency in the list, the node taken in advance has just
+  been freed.
+- The Windows heap seems to leave the old contents there, so the game gets away with it. mimalloc writes a link of its
+  free list into the first 8 bytes, where the pointer to the relation was: a call through garbage.
+
+To see it without the fix: 1444, Aragon, give subsidies to Naples, save, load. `src/patches/DiplomacyClear.cpp` empties the
+lists before the game's function does, always going on from the list's first node. It has no key and is always on;
+`EU4Perf.log` has a `relations_clear` line whenever the game would have used a freed node.
 
 ## `prefetch`
 
@@ -264,6 +281,39 @@ machine in the game. Measured on the i5 (A/B by game day in one game): the loop 
 opinion cache 177 → 146 µs, in all −1.6 ms per game day; with `tick_verify=1` every item ran exactly once. Idea and
 claim protocol: [Bellows](https://github.com/happy-dwarf-team/bellows)' `parfor_pool`.
 
+## `work_spread`
+
+*The longest day of a month 354 → 80 ms (median; i5, against 1.0.6), 16.4 → 17.0–17.4 days/s.*
+
+One key for six parts that do the game's own work on other days or on more cores. They are a departure from vanilla: the
+same calculations, partly on another day or in another order, so a game goes its own way. All stand aside in multiplayer
+and while a save loads.
+
+- **The month by days.** On the 1st the game brings every country and province up to date in one go (319 ms in 1.0.6). Now
+  the countries and provinces of human players are updated on the 1st as before, an AI country and its provinces each on a
+  day of its own between the 2nd and the 28th, with the game's own functions in the game's order. Trade, ranks, wars and
+  the papacy stay on the 1st. The day follows from the country's or province's number, so a save needs nothing extra; each
+  one is updated exactly once a month, also when it changes hands. *What changes:* an AI country's income, manpower or
+  prestige arrives on its day; war reparations may arrive up to a month later. A save made in the middle of a month
+  and continued without the DLL (or the other way round) loses (or repeats) one monthly update for some AI countries, once.
+- **Province modifiers on all cores.** The day's provinces go through the game's monthly function in three steps: its
+  first part one by one, `CalculateModifier` of all of them in parallel, the rest one by one. 72 → 45 ms per month. Great
+  projects, which provinces share, are brought up to date before the parallel step.
+- **Country modifiers on all cores**, the same way: 194 → 135 ms per month. An overlord is worked out after its subjects,
+  since they read each other's modifiers. Needs `modifiers_fast`.
+- **Armies.** Attrition and the AI's threat map are worked out for all armies at once, in parallel, right after the
+  countries' daily update: −1.5 ms per game day.
+- **Army power weekly.** The strength of an AI country at peace, which only the AI's judgement of others, two triggers and
+  the diplomacy windows read, is worked out every 7 days instead of daily: on average 0.1% off. Daily at war and for
+  players. −0.95 ms per game day.
+- **Wars start without a stutter.** When hundreds of countries must refresh on one day, their casus belli and opinion
+  caches are spread over the next days (20 at most); what the event itself changed is updated at once by the game. The
+  longest day of a 4-year game 300 → 170 ms.
+
+With `tick_verify=1` the parallel parts are worked out again one by one and compared: no difference in 145 thousand
+province, 34 thousand country and 407 thousand army calculations (GOG). `measure=1` logs a line per part and month. The
+ideas of the armies' parallel pass and of parts of the spread month are from Pannoniae's EU4EX; the code is EU4Perf's own.
+
 ## `trade_range_cache`
 
 *Small in 1444, grows in the late game.*
@@ -329,7 +379,7 @@ is also run and compared with it; on GOG there were no differences. `saves=0` br
 
 ## Finding the game's code: signatures
 
-The patches need 150 values from `eu4.exe`: functions to hook or call, the return addresses by which a hook recognises
+The patches need 183 values from `eu4.exe`: functions to hook or call, the return addresses by which a hook recognises
 its caller, a few places inside functions (for `knowledge_index`, the monthly country passes and the province modifiers), a few globals (the game state pointer, the
 frame-interval table, string literals), and two field offsets.
 The stores do not ship one binary: the GOG `eu4.exe` 1.37.5 is built from a later fix branch than the Steam one, and
@@ -346,13 +396,16 @@ result from the match: the match itself for a function, the end of the `call` fo
 
 It refuses rather than guesses: every signature must match exactly once, every call site must call the function found
 for it, every global must lie inside `eu4.exe` and every offset inside a plausible object, and on the GOG and Steam
-builds every result must equal the value checked there. If any check fails, no game patch is installed. The other field
+builds every result must equal the value checked there. If any check fails, no game patch is installed.
+On a build that is neither of the two, the 31 addresses of `work_spread` and of the crash fix may be missing: then only the
+patch that needs them stays off. The other field
 offsets are constants; every one of them was checked in both builds, in the same instructions of the same functions.
 
 `tools/make_sigs.py` makes the signatures from the GOG `eu4.exe` (capstone) and checks them against the Steam one: the
 window around each place grows instruction by instruction until it matches exactly once in both builds and gives the
 expected value in both, then by up to two instructions of margin while it still does, never past the end of the
-function. An Epic build was not available; it is found by the signatures alone.
+function. The Epic Games build is found by the signatures alone; a player confirmed that 1.0.6 works
+there (EU4 1.37.5.0, all its 150 signatures found, issue #5); 1.1 has not been tried there yet.
 
 ## Code layout
 

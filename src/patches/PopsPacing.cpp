@@ -1,4 +1,4 @@
-// pops_pacing (a small departure from the game: docs/tick.md «pops_pacing»). Idea: Bellows' pops_pacing (MIT), its
+// pops_pacing (a small departure from the game: docs/PATCHES.md). Idea: Bellows' pops_pacing (MIT), its
 // rule; the code is ours.
 //
 // The main thread pumps Paradox's online services (pops_api.dll: account, friends and chat, news feed, telemetry) twice a

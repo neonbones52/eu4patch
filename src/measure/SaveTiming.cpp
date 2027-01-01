@@ -1,5 +1,5 @@
 // save_timing (or measure=1): one EU4Perf.log line per save and per save load, with the time of each stage and the
-// thread it ran on. docs/saves.md. Only functions of saving and loading are hooked: nothing runs while the game ticks.
+// thread it ran on. docs/PATCHES.md. Only functions of saving and loading are hooked: nothing runs while the game ticks.
 //
 // The chain of a save (Game.h, "Saves"): SaveHelper_Autosave (an autosave) -> ... -> SaveHelper_Save -> GameState_Save
 // -> GameStateSaveTask_Run: SaveToSaveGame x3 (gamestate, meta, ai) into memory, the zip in memory (AddFile, or for
@@ -58,7 +58,7 @@ struct Stage {
     }
 };
 
-// One save or one load at a time, on the thread that runs it (the main thread: docs/saves.md).
+// One save or one load at a time, on the thread that runs it (the main thread: docs/PATCHES.md).
 int g_depth = 0;          // outermost save call = 1
 DWORD g_outerTid = 0;
 bool g_autosave = false;

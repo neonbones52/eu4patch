@@ -1,4 +1,4 @@
-// startup_zip: a file read whole out of a zip archive is inflated by libdeflate in one call. docs/startup.md.
+// startup_zip: a file read whole out of a zip archive is inflated by libdeflate in one call. docs/PATCHES.md.
 //
 // DLC music (dlc/*/*.zip, ~600 MB of .ogg, stored deflated) is read whole by AudioMusicOpen on the main thread before
 // the loading thread even starts, and meshes (.mesh, ~260 MB) whole by the loading thread. PhysFS's ZIP_read inflates

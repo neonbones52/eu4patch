@@ -1,10 +1,9 @@
-// modifiers_fast, province modifiers reset in place (the same contents as the game: docs/tick.md «Модификаторы
-// провинций»).
+// modifiers_fast, province modifiers reset in place (the same contents as the game: docs/PATCHES.md).
 //
 // CProvince::CalculateModifier (A: 0x1409F84E0) builds a fresh CProvinceModifiers (9320 B) on its stack (constructor
 // 0x14095B790: default members, no heap), move-assigns it to the province's +0x988 (0x1409F85B0) and destroys it
 // (0x1409D48A0, nothing left to free), then CProvinceModifiers::Calculate fills the province's one again. The move frees
-// what the province's members hold (strings, vectors: ~53 heap blocks a province a month, run50) and Calculate's steps
+// what the province's members hold (strings, vectors: ~53 heap blocks a province a month) and Calculate's steps
 // copy the static modifiers from the database into them again (~62 allocations).
 //
 // What the move does to each member (A: CModifier 0x14032A0E0, CStaticModifier 0x140329F00, CProvinceModifiers
@@ -329,6 +328,21 @@ void take(Snap& s, const uint8_t* pm) {
     o.field("forts/unrest/suppression"), o.put(pm + 0x2450, 1), o.put(pm + 0x2454, kTailEnd - 0x2454);
 }
 
+// The first difference, or false: the member and field of `b` it is in.
+bool differs(const Snap& s, const Snap& t, std::string& what) {
+    for (int i = 0; i <= kMembersN; ++i) {
+        const std::string& a = s.part[i].b;
+        const std::string& b = t.part[i].b;
+        if (a == b) continue;
+        size_t k = 0;
+        while (k < a.size() && k < b.size() && a[k] == b[k]) ++k;
+        what = std::string(i < kMembersN ? kMembers[i].name : "_State/province/tail") + ": " + t.part[i].fieldAt(k) +
+               ", byte " + std::to_string(k) + " of " + std::to_string(a.size()) + " / " + std::to_string(b.size());
+        return true;
+    }
+    return false;
+}
+
 using PcmFn = void (*)(void* province);
 PcmFn g_pcmOrig = nullptr;
 thread_local Snap t_ours, t_game;
@@ -344,19 +358,10 @@ void hkPcm(void* province) {
     take(t_game, pm);
     t_force = FNone;
     g_checked.fetch_add(1, std::memory_order_relaxed);
-    for (int i = 0; i <= kMembersN; ++i) {
-        const std::string& a = t_ours.part[i].b;
-        const std::string& b = t_game.part[i].b;
-        if (a == b) continue;
-        g_differ.fetch_add(1, std::memory_order_relaxed);
-        if (g_logged.fetch_add(1) >= 16) return;
-        size_t k = 0;
-        while (k < a.size() && k < b.size() && a[k] == b[k]) ++k;
-        logf("province_rebuild: %s DIFFERS (province %d: %s, byte %zu of %zu / %zu)",
-             i < kMembersN ? kMembers[i].name : "_State/province/tail", at<int32_t>(province, 0x20),
-             t_game.part[i].fieldAt(k), k, a.size(), b.size());
-        return;
-    }
+    std::string what;
+    if (!differs(t_ours, t_game, what)) return;
+    g_differ.fetch_add(1, std::memory_order_relaxed);
+    if (g_logged.fetch_add(1) < 16) logf("province_rebuild: province %d DIFFERS: %s", at<int32_t>(province, 0x20), what.c_str());
 }
 
 // --- report ----------------------------------------------------------------------------------------------------------
@@ -386,6 +391,20 @@ void onDayEnd(int64_t) {
 }
 
 } // namespace
+
+bool provinceModifiersSameAlone(void* province, std::string& what) {
+    const auto* pm = static_cast<const uint8_t*>(province) + kPm;
+    take(t_ours, pm);
+    if (g_pcmOrig) {   // tick_verify: past the hook, which would run it twice
+        t_force = FOurs;
+        g_pcmOrig(province);
+        t_force = FNone;
+    } else {
+        reinterpret_cast<PcmFn>(game::rva(addr::Province_CalculateModifier))(province);
+    }
+    take(t_game, pm);
+    return !differs(t_ours, t_game, what);
+}
 
 bool installProvinceRebuild(bool verify, bool report) {
     if (!addr::PCM_Rebuild || !addr::PCM_AfterDtor || !addr::ProvinceModifiers_Ctor) {

@@ -164,4 +164,11 @@ bool midHook(uint64_t absolute, int stolen, const uint8_t* expect, MidHandler ha
     return true;
 }
 
+bool midHookCall(uint64_t absolute, const uint8_t (&mov)[3], uint64_t callee, MidHandler handler, const char* name) {
+    uint8_t expect[8] = {mov[0], mov[1], mov[2], 0xE8};
+    const auto distance = static_cast<int32_t>(static_cast<int64_t>(callee - (absolute + 8)));
+    std::memcpy(expect + 4, &distance, 4);
+    return midHook(absolute, 8, expect, handler, name);
+}
+
 } // namespace perf

@@ -4,12 +4,12 @@
 
 Observer mode, new game 1444, speed 5, 4 game years without pausing; days per second averaged over whole years
 (1445–1448), on an Intel i5-9400F and, partially, an AMD Ryzen 7 9800X3D. The i5 row of the README is one quick sequence: vanilla (every
-patch off, `startup=0`, `saves=0`, `heap=game`), 1.0.5 and 1.0.6 with the default settings, back to back, the camera, map zoom, even mouse position untouched. Drawing a frame costs differently from one session to another (10–25 ms per game day here), so numbers from different sessions are not compared.
+patch off, `startup=0`, `saves=0`, `heap=game`), 1.0.5 and 1.0.6 with the default settings, back to back, the camera, map zoom, even mouse position untouched. Drawing a frame costs differently from one session to another (10–25 ms per game day here), so numbers from different sessions are not compared closely: 1.1 (17.0–17.4 in later sessions) is given as a range.
 
 - **Why speed 5.** Only speed 5 has no cap. Speeds 1–4 wait for the game's own timer (2, 1, 0.5 and 0.2 seconds per
   day), so there the patches show as speeds that hold their pace when the machine would otherwise fall behind (late
   game, big wars, slower CPUs), and at every speed as a shorter freeze at the start of each month: the monthly tick
-  took 644 → 319 ms on the i5 (1.0.6) and 295 → 184 ms on the 9800X3D (as of 1.0.3). Only `speed5_frame_interval` and
+  took 644 → 319 ms on the i5 (1.0.6; 1.1 spreads it over the month) and 295 → 184 ms on the 9800X3D (as of 1.0.3). Only `speed5_frame_interval` and
   `days_per_frame` are specific to speed 5.
 - **Noise.** Observer games drift apart, so whole runs differ by about ±5% and single months by ±15%: compare whole
   years, or milliseconds per game day over many months.
@@ -44,6 +44,7 @@ scenario: new game 1444, observer mode, speed 5, 3–4 game years without pausin
    trade_range_cache=0
    pops_pacing=0
    parfor_pool=0
+   work_spread=0
    heap=game
    measure=1
    ```

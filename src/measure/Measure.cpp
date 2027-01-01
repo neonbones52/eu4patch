@@ -79,11 +79,11 @@ void reportMonth(const Ymd& m, int64_t wall) {
     const double inDayFrames = double(s.calls[FramesInDay] - b.calls[FramesInDay]);
 
     logf("%04d-%02d days=%d %.2f d/s | day %.1f ms (max %.0f) = daily %.1f [serialCountry %.1f, ai %.1f, provinces %.1f]"
-         " + monthly %.0f ms/month | frames: main %.1f/s, inside days %.1f/s at %.1f ms | days_per_frame ran %.0f%%%s"
+         " + monthly %.0f ms/month + spread %.1f | frames: main %.1f/s, inside days %.1f/s at %.1f ms | days_per_frame ran %.0f%%%s"
          " | tradition: suppressed %.1f/d, recalculated by us %.2f/d, by the game %.1f/d"
          " | diplomacy check: skipped %.0f/d, ran %.0f/d | estate checks answered %.0f/d | dead tags skipped %.0f/month",
          m.year, m.month, d, wallS > 0 ? d / wallS : 0.0, msd(Day), g_month.maxDay * k, msd(Daily), msd(SerialCountry),
-         msd(AI), msd(Provinces), (s.ticks[Monthly] - b.ticks[Monthly]) * k / months,
+         msd(AI), msd(Provinces), (s.ticks[Monthly] - b.ticks[Monthly]) * k / months, msd(MonthlySpread),
          wallS > 0 ? (s.calls[FramesMain] - b.calls[FramesMain]) / wallS : 0.0, wallS > 0 ? inDayFrames / wallS : 0.0,
          inDayFrames > 0 ? (s.ticks[FramesInDay] - b.ticks[FramesInDay]) * k / inDayFrames : 0.0, perDay(ExtraDays) * 100,
          s.calls[DpfNoAdvance] != b.calls[DpfNoAdvance] ? " (SOME QUEUED DAYS DID NOT RUN)" : "", perDay(TradSuppressed),
@@ -145,7 +145,7 @@ bool install() {
         n += std::snprintf(row + n, sizeof row - n, ",%s_calls,%s_ms", kIdNames[i], kIdNames[i]);
     csvf("%s", row);
 
-    bool ok = timed<Daily>(game::addr::GameState_DailyUpdate, "CGameState::DailyUpdate");
+    bool ok = tick::onDailyUpdateDone(nullptr);
     ok &= timed<SerialCountry>(game::addr::GameState_DailyUpdateSerialCountry, "CGameState::DailyUpdateSerialCountry");
     ok &= timed<AI>(game::addr::GameState_DailyUpdateAI, "CGameState::DailyUpdateAI");
     ok &= timed<Provinces>(game::addr::GameState_DailyUpdateProvinces, "CGameState::DailyUpdateProvinces");

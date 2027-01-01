@@ -1,4 +1,4 @@
-// startup_triggers: the profile-guided rank of every trigger without rebuilding its whole tree. docs/startup.md.
+// startup_triggers: the profile-guided rank of every trigger without rebuilding its whole tree. docs/PATCHES.md.
 //
 // After the databases are read, InitGame asks CTriggerOptimizer::GetProfileGuidedRank for every trigger in the trigger
 // database (nested ones included, then the scripted triggers) and stores it in CTrigger::_nProfileGuidedRank. For each

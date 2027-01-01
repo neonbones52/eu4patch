@@ -1,5 +1,5 @@
 // saves (serialisation part): CWriter::WriteUniformWithSpace<CArray<short>> without the text round trip, in a binary
-// save. docs/saves.md.
+// save. docs/PATCHES.md.
 //
 // The game writes every element of such an array as sprintf("%d") into a CToken of type 0xC, then CWriter::Write, which
 // in a binary file writes the token type (2 bytes) and atoi of the text (4 bytes) through the file's vtable (A: its

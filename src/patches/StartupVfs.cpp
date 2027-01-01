@@ -1,4 +1,4 @@
-// startup_vfs: PhysFS's file lookups during start-up answered from directory listings. docs/startup.md.
+// startup_vfs: PhysFS's file lookups during start-up answered from directory listings. docs/PATCHES.md.
 //
 // To find a file PhysFS asks every search path in turn (the game folder, DLC folders, the user folder, mods): one
 // __PHYSFS_platformStat - GetFileAttributesExW - per path and file, most of them for files that are not there, and
